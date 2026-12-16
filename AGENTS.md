@@ -1,4 +1,4 @@
-# AGENTS.md — low-latte
+# AGENTS.md — RepoOps for GitHub
 
 Goal: maximize reuse of libraries and frameworks while minimizing custom code. The repository is an ongoing development experiment, not a fixed product. Products, implementations and past decisions may change.
 

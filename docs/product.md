@@ -1,4 +1,4 @@
-# 製品仕様 — RepoDesk
+# 製品仕様 — RepoOps for GitHub
 
 個人・Organizationのリポジトリ管理。操作対象は認証ユーザーがアクセスでき、必要な権限を持つリポジトリに限る。
 

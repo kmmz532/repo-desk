@@ -286,6 +286,7 @@ test('branch copy pins the selected SHA and creates a private destination', asyn
     return route.fallback();
   });
   await page.locator('#search').fill('alpha');
+  await expect(page.locator('#rows > li')).toHaveCount(1);
   await page.locator('.repo-menu summary').click();
   await page.getByRole('button', { name: '複製', exact: true }).click();
   await expect(page.locator('[name=branch] option')).toHaveCount(2);
@@ -473,6 +474,7 @@ test('public history copy requires confirmation before creating an empty reposit
     return route.fallback();
   });
   await page.locator('#search').fill('alpha');
+  await expect(page.locator('#rows > li')).toHaveCount(1);
   await page.locator('.repo-menu summary').click();
   await page.getByRole('button', { name: '複製', exact: true }).click();
   await expect(page.locator('[name=branch] option')).toHaveCount(1);
@@ -610,6 +612,7 @@ test('history help supports hover and keyboard without hiding warnings', async (
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await setup(page);
   await page.locator('#search').fill('alpha');
+  await expect(page.locator('#rows > li')).toHaveCount(1);
   await page.locator('.repo-menu summary').click();
   await page.getByRole('button', { name: '複製', exact: true }).click();
   await page.locator('[name=mode]').selectOption('history-api');

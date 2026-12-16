@@ -40,7 +40,7 @@ test('online reload ignores stale HTML without deleting saved data', async ({ pa
   });
 
   await page.reload();
-  await expect(page).toHaveTitle('RepoDesk — GitHub Repository Manager');
+  await expect(page).toHaveTitle('RepoOps for GitHub — GitHubリポジトリ管理・一括操作ツール');
   await expect(page.locator('#oauth')).toBeEnabled();
   await page.locator('#account-menu > summary').click();
   await expect(page.locator('#update-app')).toBeVisible();

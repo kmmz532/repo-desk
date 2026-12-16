@@ -27,7 +27,7 @@ if (process.argv.includes('--check')) {
       if (match[1] !== release) throw Error(path + ': inconsistent asset release ' + match[1]);
     }
   }
-  if (!source.get('index.html').includes('RepoDesk · ' + display(release)))
+  if (!source.get('index.html').includes('RepoOps for GitHub · ' + display(release)))
     throw Error('Inconsistent displayed release');
 
   // A push changing a public asset must also change the release identifier.

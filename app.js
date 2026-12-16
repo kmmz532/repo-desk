@@ -1,6 +1,6 @@
-import { initPwa } from './assets/pwa.js?v=20261216-29';
-import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-29';
-import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-29';
+import { initPwa } from './assets/pwa.js?v=20261216-31';
+import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-31';
+import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-31';
 import {
   loadSession,
   saveSession,
@@ -15,10 +15,10 @@ import {
   listSessions,
   activateSession,
   deactivateSession,
-} from './assets/session.js?v=20261216-29';
-import { inspectFork, scanForks } from './assets/forks.js?v=20261216-29';
-import { transferDialog } from './assets/transfer.js?v=20261216-29';
-import { bulk as runBulk } from './assets/bulk.js?v=20261216-29';
+} from './assets/session.js?v=20261216-31';
+import { inspectFork, scanForks } from './assets/forks.js?v=20261216-31';
+import { transferDialog } from './assets/transfer.js?v=20261216-31';
+import { bulk as runBulk } from './assets/bulk.js?v=20261216-31';
 import {
   $,
   make,
@@ -29,18 +29,18 @@ import {
   progress,
   resetProgress,
   checkbox,
-} from './assets/ui.js?v=20261216-29';
-import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-29';
-import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-29';
+} from './assets/ui.js?v=20261216-31';
+import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-31';
+import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-31';
 import {
   configured,
   shared,
   initAuth,
   startOAuth,
   finishOAuth,
-} from './assets/auth.js?v=20261216-29';
-import { recoveryStore, recoverableTargets } from './assets/recovery.js?v=20261216-29';
-import { historyCheckpoint } from './assets/history-checkpoint.js?v=20261216-29';
+} from './assets/auth.js?v=20261216-31';
+import { recoveryStore, recoverableTargets } from './assets/recovery.js?v=20261216-31';
+import { historyCheckpoint } from './assets/history-checkpoint.js?v=20261216-31';
 let api,
   user,
   cacheId = null,

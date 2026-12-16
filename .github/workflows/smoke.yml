@@ -1,4 +1,4 @@
-name: Repository manager checks
+name: RepoOps for GitHub checks
 on:
   push:
     branches: [main]
@@ -40,6 +40,9 @@ jobs:
           node --check assets/help.js
           node --check assets/operations.js
           node --check assets/history.js
+          node --check assets/history-plan.js
+          node --check assets/history-transfer.js
+          node --check assets/history-checkpoint.js
           node --check assets/forks.js
           node --check assets/transfer.js
           node --check assets/bulk.js
