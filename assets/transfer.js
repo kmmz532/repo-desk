@@ -1,5 +1,5 @@
-import { repoPath } from './github.js?v=20261216-33';
-import { $, make, field, progress, helpChip, err } from './ui.js?v=20261216-33';
+import { repoPath } from './github.js?v=20261216-34';
+import { $, make, field, progress, helpChip, err } from './ui.js?v=20261216-34';
 
 const same = (a, b) => a?.toLowerCase() === b?.toLowerCase();
 const ownerPattern = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;

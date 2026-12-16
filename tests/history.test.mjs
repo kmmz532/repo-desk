@@ -88,7 +88,7 @@ function fixture({ badBlob = false, scopes = ['repo', 'workflow'] } = {}) {
       if (path.startsWith('/repos/a/copy/git/ref/')) {
         const ref = path.slice('/repos/a/copy/git/ref/'.length);
         if (!refs.has(ref)) throw Object.assign(Error('not found'), { status: 404 });
-        return { object: { sha: refs.get(ref) } };
+        return { ref: 'refs/' + ref, object: { sha: refs.get(ref) } };
       }
       assert.fail('Unexpected GET ' + path);
     },
@@ -112,7 +112,7 @@ function fixture({ badBlob = false, scopes = ['repo', 'workflow'] } = {}) {
         const ref = body.ref.slice(5);
         assert.ok(!refs.has(ref));
         refs.set(ref, body.sha);
-        return { data: {} };
+        return { data: { ref: 'refs/' + ref, object: { sha: body.sha } } };
       }
       if (endpoint.startsWith('/git/refs/heads/') && method === 'PATCH') {
         const ref = endpoint.slice('/git/refs/'.length);
@@ -122,7 +122,7 @@ function fixture({ badBlob = false, scopes = ['repo', 'workflow'] } = {}) {
         const original = [...saved].find(([, mapped]) => mapped === body.sha)[0];
         assert.ok(commits.get(original).some((parent) => saved.get(parent) === refs.get(ref)));
         refs.set(ref, body.sha);
-        return { data: {} };
+        return { data: { ref: 'refs/' + ref, object: { sha: body.sha } } };
       }
       if (endpoint.startsWith('/git/refs/heads/') && method === 'DELETE') {
         const ref = endpoint.slice('/git/refs/'.length);
@@ -397,4 +397,19 @@ test('an interrupted anchor update is reconciled before transferring more commit
   assert.equal(f.saved.size, 4);
   assert.equal(f.refs.size, 4);
   assert.equal(f.creates(), 1);
+});
+
+test('successful anchor writes do not require a duplicate GET', async () => {
+  const f = fixture();
+  const store = historyCheckpoint(storageFixture(), 'account');
+  const reads = [];
+  const get = f.api.get.bind(f.api);
+  f.api.get = async (path) => {
+    if (path.includes('/git/ref/heads/repodesk-progress-')) reads.push(path);
+    return get(path);
+  };
+  await runCheckpoint(f, store, store.begin(config));
+  // Four checks before writes, plus two temporary branches checked during cleanup.
+  assert.equal(reads.length, 6);
+  assert.equal(f.refs.size, 4);
 });

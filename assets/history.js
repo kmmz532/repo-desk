@@ -1,12 +1,12 @@
-import { repoPath } from './github.js?v=20261216-33';
-import { checkSha, planHistory } from './history-plan.js?v=20261216-33';
+import { repoPath } from './github.js?v=20261216-34';
+import { checkSha, planHistory } from './history-plan.js?v=20261216-34';
 
-import { transferHistoryObjects } from './history-transfer.js?v=20261216-33';
-import { historyAnchors } from './history-anchors.js?v=20261216-33';
+import { transferHistoryObjects } from './history-transfer.js?v=20261216-34';
+import { historyAnchors } from './history-anchors.js?v=20261216-34';
 
-export { planHistory } from './history-plan.js?v=20261216-33';
+export { planHistory } from './history-plan.js?v=20261216-34';
 
-const sleep = () => new Promise((resolve) => setTimeout(resolve, 1000));
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function copyHistory(
   api,
@@ -132,11 +132,18 @@ export async function copyHistory(
     state.originalDescription = source.description || '';
     persist();
   }
+  // Count intervening reads and local work toward the write cooldown.
+  let lastWrite = performance.now();
   const write = async (path, method, body) => {
     checkCancelled();
-    await pause();
+    const remaining = Math.max(0, 1000 - (performance.now() - lastWrite));
+    if (remaining > 0) await pause(remaining);
     checkCancelled();
-    return (await api.request(target + path, method, body)).data;
+    try {
+      return (await api.request(target + path, method, body)).data;
+    } finally {
+      lastWrite = performance.now();
+    }
   };
   const refPath = (branch) =>
     '/git/refs/heads/' + branch.split('/').map(encodeURIComponent).join('/');

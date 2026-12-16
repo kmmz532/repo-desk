@@ -48,22 +48,20 @@ export function historyAnchors({
     const current = await maybeRef('heads/' + name);
     if (current && current.ref && current.ref !== 'refs/heads/' + name)
       throw Error('履歴保持用ブランチ名が一致しない。');
+    const matches = (ref) => ref?.ref === 'refs/heads/' + name && ref.object?.sha === next;
+    let verified = current;
     if (current?.object.sha !== next) {
       if (previous === null && !current) {
-        await write('/git/refs', 'POST', { ref: 'refs/heads/' + name, sha: next });
+        verified = await write('/git/refs', 'POST', { ref: 'refs/heads/' + name, sha: next });
       } else if (previous !== null && current?.object.sha === previous) {
-        await write(refPath(name), 'PATCH', { sha: next, force: false });
+        verified = await write(refPath(name), 'PATCH', { sha: next, force: false });
       } else {
         throw Error('履歴保持用ブランチが外部で変更された: ' + name);
       }
     }
-    const verified = await maybeRef('heads/' + name);
-    if (
-      !verified ||
-      verified.object.sha !== next ||
-      (verified.ref && verified.ref !== 'refs/heads/' + name)
-    )
-      throw Error('履歴保持用ブランチを確認できない。');
+    // A successful REST response identifies the exact ref and SHA; do not read it again.
+    if (!matches(verified)) verified = await maybeRef('heads/' + name);
+    if (!matches(verified)) throw Error('履歴保持用ブランチを確認できない。');
     anchors.set(name, next);
     anchored.add(source);
     delete state.anchorPending;
@@ -81,7 +79,9 @@ export function historyAnchors({
       !next ||
       heads.some(
         (head) =>
-          head.name === name || head.name.startsWith(name + '/') || name.startsWith(head.name + '/'),
+          head.name === name ||
+          head.name.startsWith(name + '/') ||
+          name.startsWith(head.name + '/'),
       )
     )
       throw Error('履歴保持用ブランチがコピー元の参照と衝突した。');
