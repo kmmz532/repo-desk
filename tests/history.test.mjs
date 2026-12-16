@@ -114,10 +114,23 @@ function fixture({ badBlob = false, scopes = ['repo', 'workflow'] } = {}) {
         refs.set(ref, body.sha);
         return { data: {} };
       }
+      if (endpoint.startsWith('/git/refs/heads/') && method === 'PATCH') {
+        const ref = endpoint.slice('/git/refs/'.length);
+        assert.ok(ref.startsWith('heads/repodesk-progress-'));
+        assert.equal(body.force, false);
+        assert.ok(refs.has(ref));
+        const original = [...saved].find(([, mapped]) => mapped === body.sha)[0];
+        assert.ok(commits.get(original).some((parent) => saved.get(parent) === refs.get(ref)));
+        refs.set(ref, body.sha);
+        return { data: {} };
+      }
       if (endpoint.startsWith('/git/refs/heads/') && method === 'DELETE') {
         const ref = endpoint.slice('/git/refs/'.length);
         assert.notEqual(ref, 'heads/' + destination.default_branch);
-        assert.equal(refs.get(ref), seed);
+        if (ref.startsWith('heads/repodesk-progress-')) {
+          assert.ok([...saved.values()].includes(refs.get(ref)));
+          assert.ok(refs.has('heads/main'));
+        } else assert.equal(refs.get(ref), seed);
         refs.delete(ref);
         return { data: null };
       }
@@ -151,6 +164,7 @@ function fixture({ badBlob = false, scopes = ['repo', 'workflow'] } = {}) {
       }
       if (endpoint === '/git/commits') {
         const original = body.message.slice(7);
+        if (saved.size) assert.ok([...refs.keys()].some((ref) => ref.includes('progress-')));
         assert.deepEqual(
           body.parents,
           commits.get(original).map((p) => saved.get(p)),
@@ -312,6 +326,7 @@ test('reload resumes recorded objects and the same destination without creating 
   assert.equal(state.destinationId, 2);
   assert.equal(state.objects.commits.length, 1);
   assert.equal(state.objects.blobs.length, 1);
+  assert.ok([...f.refs.values()].includes(f.saved.get(root)));
   const copied = await runCheckpoint(f, second, state);
   assert.equal(copied.commits, 4);
   assert.equal(f.creates(), 1);
@@ -358,4 +373,28 @@ test('legacy bootstrap-only destination is reused only with explicit opt-in', as
   assert.equal(f.creates(), 1);
   assert.equal(f.refs.size, 4);
   assert.equal(f.destination.description, 'old copy');
+});
+
+test('an interrupted anchor update is reconciled before transferring more commits', async () => {
+  const f = fixture();
+  const store = historyCheckpoint(storageFixture(), 'account');
+  const job = store.begin(config);
+  const request = f.api.request.bind(f.api);
+  let lost = false;
+  f.api.request = async (path, method, body) => {
+    const result = await request(path, method, body);
+    if (!lost && method === 'PATCH' && path.includes('/git/refs/heads/repodesk-progress-')) {
+      lost = true;
+      throw Error('anchor response lost');
+    }
+    return result;
+  };
+  await assert.rejects(() => runCheckpoint(f, store, job), /anchor response lost/);
+  const pending = store.read().anchorPending;
+  assert.equal(f.refs.get('heads/' + pending.name), pending.next);
+  assert.equal(f.saved.size, 2);
+  await runCheckpoint(f, store, store.read());
+  assert.equal(f.saved.size, 4);
+  assert.equal(f.refs.size, 4);
+  assert.equal(f.creates(), 1);
 });

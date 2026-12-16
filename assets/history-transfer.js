@@ -1,4 +1,4 @@
-import { checkSha, identity } from './history-plan.js?v=20261216-32';
+import { checkSha, identity } from './history-plan.js?v=20261216-33';
 
 export async function transferHistoryObjects({
   plan,
@@ -14,6 +14,7 @@ export async function transferHistoryObjects({
   tagMap,
   uploaded,
   rememberObjects,
+  retainCommit,
 }) {
   let done = commitMap.size,
     blobDone = uploaded.size;
@@ -53,7 +54,10 @@ export async function transferHistoryObjects({
   }
   for (const [sha, commit] of plan.commits) {
     checkCancelled();
-    if (commitMap.has(sha)) continue;
+    if (commitMap.has(sha)) {
+      await retainCommit(sha, commit);
+      continue;
+    }
     if (published) throw Error('公開済みの宛先に未転送コミットがある。');
     const tree = await saveTree(commit.tree.sha);
     progress('コミットを再構築しています… ' + sha.slice(0, 8), done, total);
@@ -68,6 +72,7 @@ export async function transferHistoryObjects({
     });
     commitMap.set(sha, checkSha(saved.sha));
     rememberObjects();
+    await retainCommit(sha, commit);
     done++;
     batch('コミット履歴', done, total, done, 0);
   }

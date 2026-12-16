@@ -1,5 +1,5 @@
-@import url('./vendor/beercss/button.css?v=20261216-32') layer(material);
-@import url('./vendor/beercss/chip.css?v=20261216-32') layer(material);
+@import url('./vendor/beercss/button.css?v=20261216-33') layer(material);
+@import url('./vendor/beercss/chip.css?v=20261216-33') layer(material);
 * {
   box-sizing: border-box;
 }
@@ -60,9 +60,12 @@ header {
   background: var(--panel);
   border-bottom: 1px solid var(--border);
 }
+.brand {
+  min-width: 0;
+}
 .brand strong {
   font-size: 18px;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 main {
   max-width: 1240px;
@@ -522,6 +525,9 @@ footer {
   header {
     padding: 8px 12px;
     gap: 8px;
+  }
+  .brand strong {
+    font-size: 16px;
   }
   h1 {
     font-size: 21px;

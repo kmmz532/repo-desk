@@ -42,6 +42,7 @@ jobs:
           node --check assets/history.js
           node --check assets/history-plan.js
           node --check assets/history-transfer.js
+          node --check assets/history-anchors.js
           node --check assets/history-checkpoint.js
           node --check assets/forks.js
           node --check assets/transfer.js

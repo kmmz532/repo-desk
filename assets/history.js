@@ -1,9 +1,10 @@
-import { repoPath } from './github.js?v=20261216-32';
-import { checkSha, planHistory } from './history-plan.js?v=20261216-32';
+import { repoPath } from './github.js?v=20261216-33';
+import { checkSha, planHistory } from './history-plan.js?v=20261216-33';
 
-import { transferHistoryObjects } from './history-transfer.js?v=20261216-32';
+import { transferHistoryObjects } from './history-transfer.js?v=20261216-33';
+import { historyAnchors } from './history-anchors.js?v=20261216-33';
 
-export { planHistory } from './history-plan.js?v=20261216-32';
+export { planHistory } from './history-plan.js?v=20261216-33';
 
 const sleep = () => new Promise((resolve) => setTimeout(resolve, 1000));
 
@@ -188,6 +189,17 @@ export async function copyHistory(
     };
     persist();
   };
+  const anchors = historyAnchors({
+    state,
+    heads,
+    commitMap,
+    maybeRef,
+    write,
+    refPath,
+    checkedDelete,
+    persist,
+    progress,
+  });
   const expectedRefs = () => [
     ...heads.map((h) => ({ ref: 'heads/' + h.name, sha: commitMap.get(h.sha) })),
     ...plan.tagRefs.map((r) => ({
@@ -213,7 +225,9 @@ export async function copyHistory(
       if (state.initial && (!state.setupComplete || !allowed.has(initialRef)))
         allowed.set(initialRef, state.seed);
       allowed.set('refs/heads/' + state.bootstrap, state.seed);
-      for (const ref of await listRefs()) {
+      const actual = await listRefs();
+      anchors.validate(actual, allowed);
+      for (const ref of actual) {
         if (allowed.get(ref.ref) !== ref.object.sha)
           throw Error('宛先に未確認の参照がある: ' + ref.ref);
       }
@@ -256,6 +270,7 @@ export async function copyHistory(
       state.setupComplete = true;
       persist();
     }
+    if (!published) await anchors.recover();
     const total = await transferHistoryObjects({
       plan,
       root,
@@ -270,12 +285,17 @@ export async function copyHistory(
       tagMap,
       uploaded,
       rememberObjects,
+      retainCommit: published ? async () => {} : anchors.retain,
     });
     const refs = expectedRefs();
     if (!published) {
       for (const { ref, sha } of refs) {
         progress('参照を作成しています… ' + ref);
-        await newRef(ref, sha);
+        if (state.anchorCleanup || state.finalizing) {
+          const actual = await getRef(ref);
+          if ((actual.ref && actual.ref !== 'refs/' + ref) || actual.object.sha !== sha)
+            throw Error('確定済みの参照が変更された: ' + ref);
+        } else await newRef(ref, sha);
       }
       await defaultTo(defaultBranch);
     }
@@ -287,6 +307,7 @@ export async function copyHistory(
     if (!published) {
       if (state.initial && !heads.some((head) => head.name === state.initial))
         await checkedDelete(state.initial, state.seed);
+      await anchors.cleanup();
       await checkedDelete(state.bootstrap, state.seed);
     }
     let destination = await read(target);
