@@ -66,3 +66,18 @@ function repoApi(api) {
   };
   return api;
 }
+
+test('workflow scope is checked before creating a destination', async () => {
+  const api = {
+    scopes: ['repo'],
+    get: async (path) =>
+      path.includes('/git/commits/')
+        ? { tree: { sha: 'tree' } }
+        : { tree: [{ type: 'blob', path: '.github/workflows/ci.yml', size: 1 }] },
+    create: async () => assert.fail('must not create a destination'),
+  };
+  await assert.rejects(
+    () => snapshot(api, { login: 'a' }, repo, 'a', 'c', 'a'.repeat(40)),
+    /workflow権限/,
+  );
+});

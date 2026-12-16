@@ -9,7 +9,7 @@ import {
   checkbox,
   copyVisibilityFields,
   readCopyVisibility,
-} from './ui.js?v=20261216-14';
+} from './ui.js?v=20261216-15';
 import {
   bulkRun,
   parseTopics,
@@ -18,8 +18,8 @@ import {
   featurePatch,
   renamePlan,
   restorePatch,
-} from './github.js?v=20261216-14';
-import { visibilityPatch } from './operations.js?v=20261216-14';
+} from './github.js?v=20261216-15';
+import { visibilityPatch } from './operations.js?v=20261216-15';
 export function bulk(kind, context) {
   const {
     api,
@@ -316,7 +316,7 @@ export function bulk(kind, context) {
     const prefix = field('名前の接頭辞', 'prefix'),
       suffix = field('名前の接尾辞', 'suffix', '-copy');
     copyVisibilityFields();
-    checkbox('Actionsワークフローを除外', 'skip-workflows', true);
+    checkbox('Actionsワークフローを除外（含めるにはworkflow権限が必要）', 'skip-workflows', true);
     const preview = make('ul');
     $('dialog-body').append(preview);
     const confirm = checkbox('コピー先一覧を確認した', 'confirm-copy');

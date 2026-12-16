@@ -1,4 +1,4 @@
-import { oauth, sharedOAuth } from '../config.js?v=20261216-14';
+import { oauth, sharedOAuth } from '../config.js?v=20261216-15';
 const relayUrl = sharedOAuth.relayUrl;
 const key = 'low-latte-oauth-v1';
 const base64url = (bytes) =>
@@ -44,7 +44,11 @@ export async function initAuth() {
 export function callbackUrl() {
   return new URL('./', location.href).href;
 }
-export async function startOAuth(deleteAccess = false, selectAccount = false) {
+export async function startOAuth(
+  deleteAccess = false,
+  selectAccount = false,
+  workflowAccess = false,
+) {
   if (!configured) throw new Error('OAuth is not configured');
   const state = base64url(crypto.getRandomValues(new Uint8Array(32))),
     verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -69,7 +73,8 @@ export async function startOAuth(deleteAccess = false, selectAccount = false) {
     client_id: settings.clientId,
     redirect_uri: redirect,
     state,
-    scope: 'repo read:org' + (deleteAccess ? ' delete_repo' : ''),
+    scope:
+      'repo read:org' + (deleteAccess ? ' delete_repo' : '') + (workflowAccess ? ' workflow' : ''),
     code_challenge: challenge,
     code_challenge_method: 'S256',
   });

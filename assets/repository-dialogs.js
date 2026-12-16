@@ -9,7 +9,7 @@ import {
   batchProgress,
   copyVisibilityFields,
   readCopyVisibility,
-} from './ui.js?v=20261216-14';
+} from './ui.js?v=20261216-15';
 import {
   repoPath,
   validBranch,
@@ -18,8 +18,8 @@ import {
   featurePatch,
   branchMerged,
   gitCopyCommands,
-} from './github.js?v=20261216-14';
-import { visibilityPatch } from './operations.js?v=20261216-14';
+} from './github.js?v=20261216-15';
+import { visibilityPatch } from './operations.js?v=20261216-15';
 export function repositoryDialogs(context) {
   const { api, user, open, ownerInput, assertNames, verifyRepo, snapshot, result } = context;
   function createRepo() {
@@ -409,7 +409,11 @@ export function repositoryDialogs(context) {
     mode.value = initialMode;
     const copyVisibility = copyVisibilityFields();
     const branch = choice('コピー元ブランチ', 'branch', []),
-      skip = checkbox('Actionsワークフローを除外', 'skip-workflows', true);
+      skip = checkbox(
+        'Actionsワークフローを除外（含めるにはworkflow権限が必要）',
+        'skip-workflows',
+        true,
+      );
     const note = make(
       'p',
       '独立コピーは選択したコミットのファイルをコピーする。履歴・Issue・PR・設定は対象外。500ファイル/10 MiBまで。LFS・サブモジュールは対象外。失敗時は作成先を自動削除しない。',

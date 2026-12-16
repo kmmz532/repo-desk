@@ -36,3 +36,5 @@ npx playwright test tests/browser.spec.cjs tests/pwa.spec.cjs
 Classic PATは通常操作に `repo`、組織関連に `read:org`、完全削除に `delete_repo` が必要。Fine-grained PATは操作対象ごとに適切な権限を指定する。OAuthでの削除権限追加は共有Appにも影響し得る。
 
 PWAのscope・idは公開パスに依存する。同一originではWeb Storageがパス間で共有されるため、独立先と旧版を併用する場合は保存キーの分離または専用originを検討する。別originへ移動すると再ログインが必要。トークンの平文エクスポート・自動移行は行わない。実際の独立先でOAuth・オフライン起動・更新・保存状態を確認する。
+
+Actionsワークフローを含むスナップショットにはOAuth/Classic PATの `workflow` スコープが必要。設定から追加認可できる。Fine-grained PATは宛先のContents/Workflows書き込み権限を確認する。ワークフローを保存してもSecretsや実行履歴は移らない。コピー後にActionsが起動する可能性があるため、内容と権限を確認する。

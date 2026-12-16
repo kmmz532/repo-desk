@@ -1,4 +1,4 @@
-import { repoPath } from './github.js?v=20261216-14';
+import { repoPath } from './github.js?v=20261216-15';
 export async function snapshot(
   api,
   user,
@@ -18,33 +18,18 @@ export async function snapshot(
   const blobs = tree.tree.filter(
     (e) => e.type === 'blob' && !(skipWorkflows && e.path.startsWith('.github/workflows/')),
   );
+  if (tree.truncated) throw Error('GitHubがファイル一覧を省略したためコピーできない。');
+  if (tree.tree.some((e) => e.type === 'commit')) throw Error('サブモジュールは対象外。');
+  if (blobs.length > 500) throw Error('500ファイルの上限を超えている。');
+  if (blobs.reduce((s, e) => s + (e.size || 0), 0) > 10 * 1024 * 1024)
+    throw Error('10 MiBの容量上限を超えている。');
   if (
-    tree.truncated ||
-    tree.tree.some(
-      (e) => e.type === 'commit' || (!skipWorkflows && e.path.startsWith('.github/workflows/')),
-    ) ||
-    blobs.length > 500 ||
-    blobs.reduce((s, e) => s + (e.size || 0), 0) > 10 * 1024 * 1024
+    blobs.some((e) => e.path.startsWith('.github/workflows/')) &&
+    api.scopes?.some(Boolean) &&
+    !api.scopes.includes('workflow')
   )
-    throw new Error('このリポジトリは独立コピーの制限を超えている。');
-  const data = [];
-  const seen = new Map();
-  for (const entry of blobs) {
-    progress(
-      'ファイル取得中: ' + entry.path + '（' + data.length + ' / ' + blobs.length + '件完了）',
-      data.length,
-      blobs.length,
-    );
-    const blob = seen.get(entry.sha) || (await api.get(root + '/git/blobs/' + entry.sha));
-    seen.set(entry.sha, blob);
-    if (blob.encoding !== 'base64') throw new Error('Unsupported blob encoding');
-    if (
-      blob.size < 1024 &&
-      atob(blob.content.replace(/\s/g, '')).startsWith('version https://git-lfs.github.com/spec/v1')
-    )
-      throw new Error('LFSは対象外。');
-    data.push({ entry, content: blob.content.replace(/\s/g, '') });
-  }
+    throw Error('workflow権限が必要。設定から追加認可するか、ワークフローを除外する。');
+
   progress(owner + '/' + name + ' を作成しています…');
   const copy = await api.create(owner, user.login, {
     name,
@@ -59,17 +44,28 @@ export async function snapshot(
     );
     const entries = [];
     const uploaded = new Map();
-    for (const { entry, content } of data) {
-      progress(
-        'ファイル保存中: ' + entry.path + '（' + entries.length + ' / ' + data.length + '件完了）',
-        entries.length,
-        data.length,
-      );
-      const blob =
-        uploaded.get(entry.sha) ||
-        (await api.request(target + '/git/blobs', 'POST', { content, encoding: 'base64' })).data;
-      uploaded.set(entry.sha, blob);
+    // Upload each fetched blob immediately; keep only the resulting tree entries.
+    // Serialize mutations to avoid GitHub secondary rate limits.
+    for (const entry of blobs) {
+      let blob = uploaded.get(entry.sha);
+      if (!blob) {
+        progress('ファイル取得中: ' + entry.path, entries.length, blobs.length);
+        const sourceBlob = await api.get(root + '/git/blobs/' + entry.sha);
+        if (sourceBlob.encoding !== 'base64') throw Error('Unsupported blob encoding');
+        const content = sourceBlob.content.replace(/\s/g, '');
+        if (
+          sourceBlob.size < 1024 &&
+          atob(content).startsWith('version https://git-lfs.github.com/spec/v1')
+        )
+          throw Error('LFSは対象外。');
+        progress('ファイル保存中: ' + entry.path, entries.length, blobs.length);
+        blob = (
+          await api.request(target + '/git/blobs', 'POST', { content, encoding: 'base64' })
+        ).data;
+        uploaded.set(entry.sha, blob);
+      }
       entries.push({ path: entry.path, mode: entry.mode, type: 'blob', sha: blob.sha });
+      progress('保存済み: ' + entries.length + ' / ' + blobs.length, entries.length, blobs.length);
     }
     progress('ファイルツリーとコミットを作成しています…');
     const newTree = (await api.request(target + '/git/trees', 'POST', { tree: entries })).data;

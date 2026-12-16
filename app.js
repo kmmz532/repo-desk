@@ -1,6 +1,6 @@
-import { initPwa } from './assets/pwa.js?v=20261216-14';
-import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-14';
-import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-14';
+import { initPwa } from './assets/pwa.js?v=20261216-15';
+import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-15';
+import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-15';
 import {
   loadSession,
   saveSession,
@@ -15,8 +15,8 @@ import {
   listSessions,
   activateSession,
   deactivateSession,
-} from './assets/session.js?v=20261216-14';
-import { bulk as runBulk } from './assets/bulk.js?v=20261216-14';
+} from './assets/session.js?v=20261216-15';
+import { bulk as runBulk } from './assets/bulk.js?v=20261216-15';
 import {
   $,
   make,
@@ -26,16 +26,16 @@ import {
   progress,
   resetProgress,
   checkbox,
-} from './assets/ui.js?v=20261216-14';
-import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-14';
-import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-14';
+} from './assets/ui.js?v=20261216-15';
+import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-15';
+import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-15';
 import {
   configured,
   shared,
   initAuth,
   startOAuth,
   finishOAuth,
-} from './assets/auth.js?v=20261216-14';
+} from './assets/auth.js?v=20261216-15';
 let api,
   user,
   cacheId = null,
@@ -132,6 +132,7 @@ function render() {
   $('add-account').disabled = busy || syncing;
   $('create').disabled = busy || !fresh;
   $('grant-delete')?.toggleAttribute('disabled', busy || !fresh);
+  $('grant-workflow')?.toggleAttribute('disabled', busy || !fresh);
   renderRepositories(shown, {
     selected,
     expanded,
@@ -200,23 +201,31 @@ function setPermissions(candidate, source, grantedScopes) {
 }
 function showGrantButton() {
   $('grant-delete')?.remove();
-  if (configured && authSource === 'oauth' && !deleteAllowed && verified) {
-    const b = make('button', '削除権限を追加', { disabled: !fresh || busy });
-    b.id = 'grant-delete';
-    b.onclick = () => {
+  $('grant-workflow')?.remove();
+  if (!configured || authSource !== 'oauth' || !verified) return;
+
+  const scopes = api.scopes ?? authScopes ?? [];
+  for (const [scope, id, label] of [
+    ['delete_repo', 'grant-delete', '削除権限を追加'],
+    ['workflow', 'grant-workflow', 'ワークフロー書き込み権限を追加'],
+  ]) {
+    if (scopes.includes(scope)) continue;
+    const button = make('button', label, { disabled: !fresh || busy });
+    button.id = id;
+    button.onclick = () => {
       if (!fresh || busy) return;
-      if (
-        confirm(
-          shared
-            ? '共有OAuth Appに delete_repo 権限を追加する。他の共用サービスの認可にも影響する可能性がある。続行する？'
-            : '削除権限を持つOAuth認証を開始する。続行する？',
-        )
-      ) {
-        setRemember(activeRemember);
-        startOAuth(true).catch((e) => status(err(e)));
-      }
+      const message = shared
+        ? '共有OAuth Appに ' + scope + ' 権限を追加する。他の共用サービスにも影響し得る。続行する？'
+        : scope + ' 権限を追加する。続行する？';
+      if (!confirm(message)) return;
+      setRemember(activeRemember);
+      startOAuth(
+        scope === 'delete_repo' || scopes.includes('delete_repo'),
+        false,
+        scope === 'workflow' || scopes.includes('workflow'),
+      ).catch((e) => status(err(e)));
     };
-    $('permission-actions').append(b);
+    $('permission-actions').append(button);
   }
 }
 async function refresh() {
@@ -377,6 +386,7 @@ function logout({ remote = false, switching = false } = {}) {
   $('rows').replaceChildren();
   $('owner').replaceChildren(new Option('すべて', ''));
   $('grant-delete')?.remove();
+  $('grant-workflow')?.remove();
   for (const id of ['filters', 'overview', 'data-tools', 'permission-tools', 'account-menu'])
     $(id).open = false;
   $('selection-panel').classList.remove('has-selection');
