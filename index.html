@@ -10,12 +10,12 @@
     />
     <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#faf9ff" media="(prefers-color-scheme: light)" />
-    <link rel="manifest" href="./manifest.webmanifest?v=20261216-20" />
-    <link rel="icon" href="./assets/icon.svg?v=20261216-20" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="./assets/icon-192.png?v=20261216-20" />
+    <link rel="manifest" href="./manifest.webmanifest?v=20261216-21" />
+    <link rel="icon" href="./assets/icon.svg?v=20261216-21" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./assets/icon-192.png?v=20261216-21" />
     <title>RepoDesk — GitHub Repository Manager</title>
-    <link rel="stylesheet" href="./assets/style.css?v=20261216-20" />
-    <script type="module" src="./app.js?v=20261216-20"></script>
+    <link rel="stylesheet" href="./assets/style.css?v=20261216-21" />
+    <script type="module" src="./app.js?v=20261216-21"></script>
   </head>
   <body>
     <header class="app-bar">
@@ -24,7 +24,7 @@
         <span id="active-account-label" hidden></span>
         <button id="refresh" class="icon-button" aria-label="一覧を更新" title="一覧を更新" hidden>
           <svg class="material-icon" aria-hidden="true">
-            <use href="./assets/vendor/material-icons/sprite.svg?v=20261216-20#refresh"></use>
+            <use href="./assets/vendor/material-icons/sprite.svg?v=20261216-21#refresh"></use>
           </svg>
         </button>
         <details id="account-menu" class="account-menu">
@@ -36,7 +36,7 @@
             <img id="account-avatar" alt="" referrerpolicy="no-referrer" hidden />
             <svg id="account-placeholder" class="material-icon" aria-hidden="true">
               <use
-                href="./assets/vendor/material-icons/sprite.svg?v=20261216-20#account_circle"
+                href="./assets/vendor/material-icons/sprite.svg?v=20261216-21#account_circle"
               ></use>
             </svg>
           </summary>
@@ -48,6 +48,7 @@
                 <select id="account-switch" aria-label="アカウント切り替え"></select>
               </label>
               <button id="add-account">アカウント追加</button>
+              <button id="transfer-account">所有リポジトリを一括移管</button>
               <button id="logout">ログアウト</button>
             </div>
             <div class="utility-bar" id="account-tools" hidden>
@@ -120,7 +121,7 @@
           </div>
           <button id="create" class="primary fab" aria-label="新規作成">
             <svg class="material-icon" aria-hidden="true">
-              <use href="./assets/vendor/material-icons/sprite.svg?v=20261216-20#add"></use></svg
+              <use href="./assets/vendor/material-icons/sprite.svg?v=20261216-21#add"></use></svg
             ><span>新規作成</span>
           </button>
         </div>
@@ -128,7 +129,7 @@
         <div class="search-tools">
           <label class="search-field"
             ><svg class="material-icon" aria-hidden="true">
-              <use href="./assets/vendor/material-icons/sprite.svg?v=20261216-20#search"></use></svg
+              <use href="./assets/vendor/material-icons/sprite.svg?v=20261216-21#search"></use></svg
             ><span class="sr-only">リポジトリを検索</span
             ><input id="search" type="search" placeholder="名前・説明・言語・トピックで検索"
           /></label>
@@ -218,6 +219,7 @@
                 <option value="private">Privateに変更</option>
                 <option value="public">Publicに変更</option>
                 <option value="copy">独立コピー</option>
+                <option value="transfer">所有者の一括移管</option>
                 <option value="star">スター追加</option>
                 <option value="unstar">スター解除</option>
                 <option value="features">機能設定</option>
@@ -242,7 +244,7 @@
           <ol id="results"></ol>
         </details>
       </section>
-      <footer>RepoDesk · 2026.12.16-20</footer>
+      <footer>RepoDesk · 2026.12.16-21</footer>
     </main>
     <dialog id="dialog">
       <form id="dialog-form">

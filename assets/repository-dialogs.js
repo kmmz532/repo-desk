@@ -10,7 +10,7 @@ import {
   copyVisibilityFields,
   readCopyVisibility,
   helpChip,
-} from './ui.js?v=20261216-20';
+} from './ui.js?v=20261216-21';
 import {
   repoPath,
   validBranch,
@@ -19,9 +19,9 @@ import {
   featurePatch,
   branchMerged,
   gitCopyCommands,
-} from './github.js?v=20261216-20';
-import { visibilityPatch } from './operations.js?v=20261216-20';
-import { copyHistory } from './history.js?v=20261216-20';
+} from './github.js?v=20261216-21';
+import { visibilityPatch } from './operations.js?v=20261216-21';
+import { copyHistory } from './history.js?v=20261216-21';
 export function repositoryDialogs(context) {
   const { api, user, open, ownerInput, assertNames, verifyRepo, snapshot, result } = context;
   function createRepo() {

@@ -35,3 +35,7 @@ Git Database APIでBlob/Tree/Commit/Tag/Refを再構築する。Git通信・追�
 ## Fork整理
 
 日時や既定ブランチのahead数だけでは判定しない。GitHubのブランチ一覧とCompare API、Git ref一覧を用いて、直近のFork元の同名ブランチへの包含とタグ参照の一致を確認する。元にない参照・比較不能な対象は除外。削除時には再確認し、通常の明示確認と権限検証を再利用する。履歴以外の資産と競合の可能性は残る。GitHubのアバターは許可したHTTPSホストのみ直接読み込み、認証トークンを渡さない。アカウント切替時は古い画像を消す。
+
+## 一括移管
+
+GitHubのリポジトリ移管APIを利用し、コピーやアカウント削除は行わない。個人所有全件と選択対象の2経路を同じ事前確認・実行処理に接続する。移管先アカウントIDと各リポジトリIDを再確認し、明示確認後に逐次送信する。移管要求送信、所有権確認済み、失敗、通信結果不明を区別する。不明結果の自動再送はしない。受諾と同名・Forkネットワーク制約の根拠は [GitHub公式移管仕様](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository)。

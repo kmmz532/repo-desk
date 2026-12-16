@@ -697,3 +697,32 @@ test('fork candidates are filtered and deletion rechecks the branch history', as
   await expect(page.locator('#operation-summary')).toContainText('失敗 1件');
   expect(writes).toHaveLength(0);
 });
+
+test('account transfer checks all owned repositories and requires explicit confirmation', async ({ page }) => {
+  const writes = await setup(page);
+  const sent = [];
+  await page.route('https://api.github.com/users/next', (route) =>
+    route.fulfill({
+      json: { login: 'next', id: 9, type: 'User' },
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  );
+  await page.route('https://api.github.com/repos/example/*/transfer', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    sent.push(route.request().postDataJSON());
+    await route.fulfill({ status: 202, json: {}, headers: { 'access-control-allow-origin': '*' } });
+  });
+  await page.locator('#account-menu > summary').click();
+  await page.locator('#transfer-account').click();
+  await page.locator('[name=transfer-owner]').fill('next');
+  await page.locator('#submit').click();
+  await expect(page.locator('#dialog-title')).toHaveText('移管先と対象の確認');
+  await expect(page.locator('#dialog-body')).toContainText('example/alpha → next/alpha');
+  await expect(page.locator('#dialog-body')).toContainText('example/beta → next/beta');
+  expect(sent).toHaveLength(0);
+  await page.locator('[name=confirmation]').fill('TRANSFER 2 next');
+  await page.locator('#submit').click();
+  await expect(page.locator('#operation-summary')).toContainText('要求送信 2件');
+  expect(sent).toEqual([{ new_owner: 'next' }, { new_owner: 'next' }]);
+  expect(writes).toHaveLength(0);
+});

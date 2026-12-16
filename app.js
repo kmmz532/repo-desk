@@ -1,6 +1,6 @@
-import { initPwa } from './assets/pwa.js?v=20261216-20';
-import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-20';
-import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-20';
+import { initPwa } from './assets/pwa.js?v=20261216-21';
+import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-21';
+import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-21';
 import {
   loadSession,
   saveSession,
@@ -15,9 +15,10 @@ import {
   listSessions,
   activateSession,
   deactivateSession,
-} from './assets/session.js?v=20261216-20';
-import { inspectFork, scanForks } from './assets/forks.js?v=20261216-20';
-import { bulk as runBulk } from './assets/bulk.js?v=20261216-20';
+} from './assets/session.js?v=20261216-21';
+import { inspectFork, scanForks } from './assets/forks.js?v=20261216-21';
+import { transferDialog } from './assets/transfer.js?v=20261216-21';
+import { bulk as runBulk } from './assets/bulk.js?v=20261216-21';
 import {
   $,
   make,
@@ -28,16 +29,16 @@ import {
   progress,
   resetProgress,
   checkbox,
-} from './assets/ui.js?v=20261216-20';
-import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-20';
-import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-20';
+} from './assets/ui.js?v=20261216-21';
+import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-21';
+import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-21';
 import {
   configured,
   shared,
   initAuth,
   startOAuth,
   finishOAuth,
-} from './assets/auth.js?v=20261216-20';
+} from './assets/auth.js?v=20261216-21';
 let api,
   user,
   cacheId = null,
@@ -66,7 +67,10 @@ function setSyncing(value) {
 }
 function result(r, ok, message) {
   $('history').open = true;
-  const summary = (ok ? '成功: ' : '失敗: ') + r + ' — ' + message;
+  const label =
+    ok === 'pending' ? '要求送信' : ok === 'unknown' ? '状態不明' :
+      ok === true || ok === 'confirmed' ? '成功' : '失敗';
+  const summary = label + ': ' + r + ' — ' + message;
   $('results').prepend(make('li', summary));
   $('operation-summary').textContent = summary;
 }
@@ -140,6 +144,7 @@ function render() {
   $('add-account').disabled = busy || syncing;
   $('create').disabled = busy || !fresh;
   $('scan-forks').disabled = busy || !fresh;
+  $('transfer-account').disabled = busy || !fresh;
   $('fork-scan-summary').hidden = $('state').value !== 'unused-fork';
   $('grant-delete')?.toggleAttribute('disabled', busy || !fresh);
   $('grant-workflow')?.toggleAttribute('disabled', busy || !fresh);
@@ -629,7 +634,18 @@ $('scan-forks').onclick = () => {
   $('submit').textContent = '検索';
 };
 $('bulk-action').onchange = render;
-$('bulk-run').onclick = () => bulk($('bulk-action').value);
+const openTransfers = (targets) =>
+  transferDialog(targets, { api, open, result, status, selected });
+$('bulk-run').onclick = () => {
+  if ($('bulk-action').value === 'transfer')
+    openTransfers(repos.filter((r) => selected.has(r.id)));
+  else bulk($('bulk-action').value);
+};
+$('transfer-account').onclick = () => {
+  if (busy || !fresh) return;
+  $('account-menu').open = false;
+  openTransfers(repos.filter((r) => r.owner.login.toLowerCase() === user.login.toLowerCase()));
+};
 $('export').onclick = () => {
   const items = filtered().map((r) => ({
     name: r.full_name,
