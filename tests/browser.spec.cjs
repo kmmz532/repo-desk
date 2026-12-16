@@ -633,7 +633,12 @@ test('account avatar is loaded and cleared on logout', async ({ page }) => {
   );
   await setup(page, { avatar: true });
   await expect(page.locator('#account-avatar')).toBeVisible();
+  await expect(page.locator('#account-placeholder')).toHaveAttribute('hidden', '');
   await expect(page.locator('#account-placeholder')).toBeHidden();
+  const button = await page.locator('#account-menu > summary').boundingBox();
+  const avatar = await page.locator('#account-avatar').boundingBox();
+  expect(avatar.y).toBeGreaterThanOrEqual(button.y);
+  expect(avatar.y + avatar.height).toBeLessThanOrEqual(button.y + button.height);
   await page.locator('#account-menu > summary').click();
   await page.locator('#logout').click();
   await expect(page.locator('#account-avatar')).toBeHidden();

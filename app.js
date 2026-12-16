@@ -1,6 +1,6 @@
-import { initPwa } from './assets/pwa.js?v=20261216-19';
-import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-19';
-import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-19';
+import { initPwa } from './assets/pwa.js?v=20261216-20';
+import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-20';
+import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-20';
 import {
   loadSession,
   saveSession,
@@ -15,9 +15,9 @@ import {
   listSessions,
   activateSession,
   deactivateSession,
-} from './assets/session.js?v=20261216-19';
-import { inspectFork, scanForks } from './assets/forks.js?v=20261216-19';
-import { bulk as runBulk } from './assets/bulk.js?v=20261216-19';
+} from './assets/session.js?v=20261216-20';
+import { inspectFork, scanForks } from './assets/forks.js?v=20261216-20';
+import { bulk as runBulk } from './assets/bulk.js?v=20261216-20';
 import {
   $,
   make,
@@ -28,16 +28,16 @@ import {
   progress,
   resetProgress,
   checkbox,
-} from './assets/ui.js?v=20261216-19';
-import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-19';
-import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-19';
+} from './assets/ui.js?v=20261216-20';
+import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-20';
+import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-20';
 import {
   configured,
   shared,
   initAuth,
   startOAuth,
   finishOAuth,
-} from './assets/auth.js?v=20261216-19';
+} from './assets/auth.js?v=20261216-20';
 let api,
   user,
   cacheId = null,
@@ -201,7 +201,7 @@ function showAvatar(account) {
   const image = $('account-avatar');
   image.onload = image.onerror = null;
   image.hidden = true;
-  $('account-placeholder').hidden = false;
+  $('account-placeholder').removeAttribute('hidden');
   image.removeAttribute('src');
   if (!account?.avatar_url) return;
   try {
@@ -210,11 +210,11 @@ function showAvatar(account) {
       return;
     image.onload = () => {
       image.hidden = false;
-      $('account-placeholder').hidden = true;
+      $('account-placeholder').setAttribute('hidden', '');
     };
     image.onerror = () => {
       image.hidden = true;
-      $('account-placeholder').hidden = false;
+      $('account-placeholder').removeAttribute('hidden');
     };
     image.src = url.href;
   } catch {
