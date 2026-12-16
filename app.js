@@ -1,6 +1,6 @@
-import { initPwa } from './assets/pwa.js?v=20261216-23';
-import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-23';
-import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-23';
+import { initPwa } from './assets/pwa.js?v=20261216-24';
+import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-24';
+import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-24';
 import {
   loadSession,
   saveSession,
@@ -15,10 +15,10 @@ import {
   listSessions,
   activateSession,
   deactivateSession,
-} from './assets/session.js?v=20261216-23';
-import { inspectFork, scanForks } from './assets/forks.js?v=20261216-23';
-import { transferDialog } from './assets/transfer.js?v=20261216-23';
-import { bulk as runBulk } from './assets/bulk.js?v=20261216-23';
+} from './assets/session.js?v=20261216-24';
+import { inspectFork, scanForks } from './assets/forks.js?v=20261216-24';
+import { transferDialog } from './assets/transfer.js?v=20261216-24';
+import { bulk as runBulk } from './assets/bulk.js?v=20261216-24';
 import {
   $,
   make,
@@ -29,17 +29,17 @@ import {
   progress,
   resetProgress,
   checkbox,
-} from './assets/ui.js?v=20261216-23';
-import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-23';
-import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-23';
+} from './assets/ui.js?v=20261216-24';
+import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-24';
+import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-24';
 import {
   configured,
   shared,
   initAuth,
   startOAuth,
   finishOAuth,
-} from './assets/auth.js?v=20261216-23';
-import { recoveryStore, recoverableTargets } from './assets/recovery.js?v=20261216-23';
+} from './assets/auth.js?v=20261216-24';
+import { recoveryStore, recoverableTargets } from './assets/recovery.js?v=20261216-24';
 let api,
   user,
   cacheId = null,
@@ -60,9 +60,13 @@ let api,
   deleteAllowed = false,
   activeRemember = false,
   externalLogout = false;
-const pageSize = 30;
+let pageSize = 30;
+let selectionAnchor = null;
+let searchTimer;
+let filterCache;
 let restoredView = false;
 const filterIds = ['search', 'owner', 'visibility', 'state', 'sort', 'age', 'bulk-action'];
+const displayIds = ['page-size', 'density', 'owner-labels'];
 const viewKey = () => 'repo-desk:view:v1:' + cacheId;
 const journal = () => recoveryStore(sessionStorage, 'repo-desk:job:v1:' + cacheId);
 function saveView() {
@@ -73,6 +77,8 @@ function saveView() {
       JSON.stringify({
         filters: Object.fromEntries(filterIds.map((id) => [id, $(id).value])),
         selected: [...selected],
+        forkSelection: [...selected].filter((id) => forkCandidates?.has(id)),
+        display: Object.fromEntries(displayIds.map((id) => [id, $(id).value])),
         page,
         results: [...$('results').children].slice(0, 100).map((el) => el.textContent),
       }),
@@ -92,9 +98,17 @@ function restoreView() {
     }
     const ids = new Set(repos.map((r) => r.id));
     // Fork candidates require a fresh scan before selection can be restored.
+    const forkSelection = new Set(saved.forkSelection || []);
     selected = new Set(
-      saved.filters?.state === 'unused-fork' ? [] : (saved.selected || []).filter((id) => ids.has(id)),
+      saved.filters?.state === 'unused-fork'
+        ? []
+        : (saved.selected || []).filter((id) => ids.has(id) && !forkSelection.has(id)),
     );
+    for (const id of displayIds) {
+      const value = saved.display?.[id];
+      if ([...$(id).options].some((option) => option.value === value)) $(id).value = value;
+    }
+    pageSize = Number($('page-size').value);
     page = Number.isSafeInteger(saved.page) ? Math.max(0, saved.page) : 0;
     $('results').replaceChildren(...(saved.results || []).slice(0, 100).map((s) => make('li', s)));
   } catch {}
@@ -118,8 +132,7 @@ function showRecovery() {
   $('resume-job').disabled = !fresh || !targets.length;
 }
 function beginJob(kind, targets, fields, resume = false) {
-  if (!cacheId)
-    throw Error('ログイン情報を保存できないため、安全に一括操作を開始できない。');
+  if (!cacheId) throw Error('ログイン情報を保存できないため、安全に一括操作を開始できない。');
   return journal().begin(kind, targets, fields, [...(forkCandidates || [])], resume);
 }
 const markJob = (job, repo, state, message) => journal().mark(job, repo, state, message);
@@ -152,19 +165,27 @@ function filtered() {
   const filters = Object.fromEntries(
     ['search', 'owner', 'visibility', 'state', 'sort', 'age'].map((k) => [k, $(k).value]),
   );
-  if (filters.state === 'unused-fork') {
-    filters.state = 'fork';
-    return filterRepos(
-      repos.filter((r) => forkCandidates?.has(r.id)),
-      filters,
-    );
-  }
-  return filterRepos(repos, filters);
+  const key = JSON.stringify(filters);
+  const minute = Math.floor(Date.now() / 60000);
+  if (
+    filterCache?.repos === repos &&
+    filterCache.forks === forkCandidates &&
+    filterCache.key === key &&
+    filterCache.minute === minute
+  )
+    return filterCache.result;
+  const source =
+    filters.state === 'unused-fork' ? repos.filter((r) => forkCandidates?.has(r.id)) : repos;
+  if (filters.state === 'unused-fork') filters.state = 'fork';
+  const result = filterRepos(source, filters);
+  filterCache = { repos, forks: forkCandidates, key, minute, result };
+  return result;
 }
 function visible() {
   return filtered().slice(page * pageSize, (page + 1) * pageSize);
 }
 function render() {
+  clearTimeout(searchTimer);
   const filteredRepos = filtered();
   page = Math.max(0, Math.min(page, Math.ceil(filteredRepos.length / pageSize) - 1));
   const shown = filteredRepos.slice(page * pageSize, (page + 1) * pageSize);
@@ -195,6 +216,11 @@ function render() {
     ($('bulk-action').value === 'delete' && !deleteAllowed);
   $('export').disabled = $('backup').disabled = busy || !fresh || !filteredRepos.length;
   renderOverview(repos);
+  $('dashboard').dataset.density = $('density').value;
+  const unfiltered = ['search', 'owner', 'visibility', 'state', 'age'].every((id) => !$(id).value);
+  $('filter-all').setAttribute('aria-pressed', String(unfiltered));
+  $('filter-all').disabled = busy;
+  for (const id of displayIds) $(id).disabled = busy;
   $('bulk-controls').hidden = selected.size === 0;
   $('selection-panel').classList.toggle('has-selection', selected.size > 0);
   for (const button of document.querySelectorAll('[data-filter]')) {
@@ -229,9 +255,20 @@ function render() {
     expanded,
     busy,
     readOnly: !fresh,
-    onSelect: (r, checked) => {
-      if (checked) selected.add(r.id);
-      else selected.delete(r.id);
+    owner: $('owner-labels').value === 'short' ? user?.login : null,
+    onSelect: (r, checked, range) => {
+      const current = filtered();
+      const start = current.findIndex((item) => item.id === selectionAnchor);
+      const end = current.findIndex((item) => item.id === r.id);
+      const targets =
+        range && start >= 0 && end >= 0
+          ? current.slice(Math.min(start, end), Math.max(start, end) + 1)
+          : [r];
+      for (const target of targets) {
+        if (checked) selected.add(target.id);
+        else selected.delete(target.id);
+      }
+      selectionAnchor = r.id;
       render();
     },
     editRepo,
@@ -257,6 +294,7 @@ function applyList(list) {
   forkCandidates = null;
   $('state').querySelector('option[value="unused-fork"]').disabled = true;
   repos = list;
+  selectionAnchor = null;
   const ids = new Set(repos.map((r) => r.id));
   selected = new Set([...selected].filter((id) => ids.has(id)));
   expanded = new Set([...expanded].filter((id) => ids.has(id)));
@@ -506,6 +544,13 @@ function logout({ remote = false, switching = false } = {}) {
   for (const id of ['search', 'owner', 'visibility', 'state', 'age', 'bulk-action'])
     $(id).value = '';
   $('sort').value = 'updated';
+  $('page-size').value = '30';
+  $('density').value = 'standard';
+  $('owner-labels').value = 'full';
+  pageSize = 30;
+  selectionAnchor = null;
+  clearTimeout(searchTimer);
+  filterCache = null;
   api = null;
   user = null;
   showAvatar(null);
@@ -651,15 +696,39 @@ $('dialog').addEventListener('close', () => {
   }
 });
 $('cancel').onclick = $('cancel-bottom').onclick = () => $('dialog').close();
-for (const id of ['search', 'owner', 'visibility', 'state', 'sort', 'age'])
+$('search').addEventListener('input', () => {
+  page = 0;
+  selectionAnchor = null;
+  clearTimeout(searchTimer);
+  saveView();
+  searchTimer = setTimeout(render, 100);
+});
+for (const id of ['owner', 'visibility', 'state', 'sort', 'age'])
   $(id).addEventListener('input', () => {
     page = 0;
+    selectionAnchor = null;
     render();
   });
+for (const id of displayIds)
+  $(id).addEventListener('change', () => {
+    if (id === 'page-size') {
+      const offset = page * pageSize;
+      pageSize = Number($(id).value);
+      page = Math.floor(offset / pageSize);
+    }
+    render();
+  });
+$('filter-all').onclick = () => {
+  for (const id of ['search', 'owner', 'visibility', 'state', 'age']) $(id).value = '';
+  selectionAnchor = null;
+  page = 0;
+  render();
+};
 for (const button of document.querySelectorAll('[data-filter]')) {
   button.onclick = () => {
     const select = $(button.dataset.filter);
     select.value = select.value === button.dataset.value ? '' : button.dataset.value;
+    selectionAnchor = null;
     page = 0;
     render();
   };
@@ -667,6 +736,7 @@ for (const button of document.querySelectorAll('[data-filter]')) {
 $('reset-filters').onclick = () => {
   for (const id of ['owner', 'visibility', 'state', 'age']) $(id).value = '';
   $('sort').value = 'updated';
+  selectionAnchor = null;
   page = 0;
   render();
 };
@@ -677,6 +747,7 @@ $('select-all').onchange = () => {
   render();
 };
 $('clear').onclick = () => {
+  selectionAnchor = null;
   selected.clear();
   render();
 };
@@ -697,6 +768,7 @@ $('scan-forks').onclick = () => {
     const scan = await scanForks(api, repos, user.login, progress);
     return () => {
       forkCandidates = scan.candidates;
+      selectionAnchor = null;
       selected.clear();
       $('search').value = '';
       for (const id of ['owner', 'visibility', 'age']) $(id).value = '';

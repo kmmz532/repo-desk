@@ -23,8 +23,7 @@ export function recoveryStore(storage, key) {
         old.items.some((item) => ['pending', 'running', 'unknown'].includes(item.state))
       )
         throw Error('未完了の操作がある。再開または破棄してから実行する。');
-      if (resume && (!old || old.kind !== kind))
-        throw Error('再開する操作が一致しない。');
+      if (resume && (!old || old.kind !== kind)) throw Error('再開する操作が一致しない。');
       const items = resume ? old.items : [];
       const byId = new Map(items.map((item) => [item.repo.id, item]));
       for (const repo of repos) {

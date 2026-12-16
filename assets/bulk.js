@@ -9,7 +9,7 @@ import {
   checkbox,
   copyVisibilityFields,
   readCopyVisibility,
-} from './ui.js?v=20261216-23';
+} from './ui.js?v=20261216-24';
 import {
   parseTopics,
   changeTopics,
@@ -17,9 +17,9 @@ import {
   featurePatch,
   renamePlan,
   restorePatch,
-} from './github.js?v=20261216-23';
-import { recoveryFields } from './recovery.js?v=20261216-23';
-import { visibilityPatch } from './operations.js?v=20261216-23';
+} from './github.js?v=20261216-24';
+import { recoveryFields } from './recovery.js?v=20261216-24';
+import { visibilityPatch } from './operations.js?v=20261216-24';
 export function bulk(kind, context) {
   const {
     api,
@@ -363,8 +363,7 @@ export function bulk(kind, context) {
   }
   if (recovery) {
     for (const el of $('dialog-body').querySelectorAll('input, select, textarea')) {
-      if (el.type === 'file' || el.name === 'confirmation' || el.name.startsWith('confirm-'))
-        continue;
+      if (el.type === 'file' || el.name === 'confirmation' || el.name.startsWith('confirm-')) continue;
       if (el.type === 'checkbox') el.checked = Object.hasOwn(recovery.fields, el.name);
       else if (Object.hasOwn(recovery.fields, el.name)) el.value = recovery.fields[el.name];
       el.dispatchEvent(new Event('input'));

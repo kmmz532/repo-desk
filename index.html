@@ -10,10 +10,10 @@
     />
     <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#faf9ff" media="(prefers-color-scheme: light)" />
-    <link rel="manifest" href="./manifest.webmanifest?v=20261216-23" />
-    <link rel="icon" href="./assets/icon.svg?v=20261216-23" type="image/svg+xml" />
-    <link rel="icon" href="./assets/icon-192.png?v=20261216-23" sizes="192x192" type="image/png" />
-    <link rel="apple-touch-icon" href="./assets/icon-192.png?v=20261216-23" />
+    <link rel="manifest" href="./manifest.webmanifest?v=20261216-24" />
+    <link rel="icon" href="./assets/icon.svg?v=20261216-24" type="image/svg+xml" />
+    <link rel="icon" href="./assets/icon-192.png?v=20261216-24" sizes="192x192" type="image/png" />
+    <link rel="apple-touch-icon" href="./assets/icon-192.png?v=20261216-24" />
     <title>RepoDesk — GitHubリポジトリ管理・一括操作ツール</title>
     <meta
       name="description"
@@ -40,8 +40,8 @@
       content="GitHubリポジトリの一覧・検索・複製・移管・設定変更・一括整理ができるブラウザベースの管理ツール。"
     />
     <meta name="twitter:image" content="https://kmmz.jp/repo-desk/assets/ogp.png" />
-    <link rel="stylesheet" href="./assets/style.css?v=20261216-23" />
-    <script type="module" src="./app.js?v=20261216-23"></script>
+    <link rel="stylesheet" href="./assets/style.css?v=20261216-24" />
+    <script type="module" src="./app.js?v=20261216-24"></script>
   </head>
   <body>
     <header class="app-bar">
@@ -50,7 +50,7 @@
         <span id="active-account-label" hidden></span>
         <button id="refresh" class="icon-button" aria-label="一覧を更新" title="一覧を更新" hidden>
           <svg class="material-icon" aria-hidden="true">
-            <use href="./assets/vendor/material-icons/sprite.svg?v=20261216-23#refresh"></use>
+            <use href="./assets/vendor/material-icons/sprite.svg?v=20261216-24#refresh"></use>
           </svg>
         </button>
         <details id="account-menu" class="account-menu">
@@ -62,7 +62,7 @@
             <img id="account-avatar" alt="" referrerpolicy="no-referrer" hidden />
             <svg id="account-placeholder" class="material-icon" aria-hidden="true">
               <use
-                href="./assets/vendor/material-icons/sprite.svg?v=20261216-23#account_circle"
+                href="./assets/vendor/material-icons/sprite.svg?v=20261216-24#account_circle"
               ></use>
             </svg>
           </summary>
@@ -145,7 +145,7 @@
           </div>
           <button id="create" class="primary fab" aria-label="新規作成">
             <svg class="material-icon" aria-hidden="true">
-              <use href="./assets/vendor/material-icons/sprite.svg?v=20261216-23#add"></use></svg
+              <use href="./assets/vendor/material-icons/sprite.svg?v=20261216-24#add"></use></svg
             ><span>新規作成</span>
           </button>
         </div>
@@ -153,24 +153,30 @@
         <div class="search-tools">
           <label class="search-field"
             ><svg class="material-icon" aria-hidden="true">
-              <use href="./assets/vendor/material-icons/sprite.svg?v=20261216-23#search"></use></svg
+              <use href="./assets/vendor/material-icons/sprite.svg?v=20261216-24#search"></use></svg
             ><span class="sr-only">リポジトリを検索</span
             ><input id="search" type="search" placeholder="名前・説明・言語・トピックで検索"
           /></label>
           <div class="quick-filters" aria-label="よく使う絞り込み">
+            <button class="chip" id="filter-all" aria-pressed="true">
+              すべて <span data-count="all"></span>
+            </button>
             <button class="chip" data-filter="visibility" data-value="public" aria-pressed="false">
-              Public
+              Public <span data-count="public"></span>
             </button>
             <button class="chip" data-filter="visibility" data-value="private" aria-pressed="false">
-              Private
+              Private <span data-count="private"></span>
             </button>
             <button class="chip" data-filter="state" data-value="archived" aria-pressed="false">
-              Archived
+              Archived <span data-count="archived"></span>
+            </button>
+            <button class="chip" data-filter="state" data-value="fork" aria-pressed="false">
+              Fork <span data-count="fork"></span>
             </button>
             <button class="chip" data-filter="age" data-value="365" aria-pressed="false">
-              1年以上未更新
+              1年以上未更新 <span data-count="old"></span>
             </button>
-            <button id="scan-forks" class="chip">未変更Forkを探す</button>
+            <button id="scan-forks">未変更Forkを探す</button>
           </div>
           <details class="disclosure" id="filters">
             <summary>絞り込み・並び順 <span id="filter-count" class="muted"></span></summary>
@@ -213,6 +219,25 @@
                   <option value="730">2年以上</option>
                 </select></label
               ><button id="reset-filters">条件をリセット</button>
+            </div>
+            <div class="toolbar display-settings">
+              <label
+                >表示件数<select id="page-size">
+                  <option value="30">30件</option>
+                  <option value="50">50件</option>
+                  <option value="100">100件</option>
+                </select></label
+              ><label
+                >表示密度<select id="density">
+                  <option value="standard">標準</option>
+                  <option value="compact">コンパクト</option>
+                </select></label
+              ><label
+                >所有者名<select id="owner-labels">
+                  <option value="full">常に表示</option>
+                  <option value="short">自分の名前を省略</option>
+                </select></label
+              >
             </div>
           </details>
           <details class="disclosure" id="overview">
@@ -278,7 +303,7 @@
           <ol id="results"></ol>
         </details>
       </section>
-      <footer>RepoDesk · 2026.12.16-23</footer>
+      <footer>RepoDesk · 2026.12.16-24</footer>
     </main>
     <dialog id="dialog">
       <form id="dialog-form">

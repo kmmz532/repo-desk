@@ -9,6 +9,7 @@ async function setup(
     sharedRoutes = false,
     avatar = false,
     forks = false,
+    extra = false,
   } = {},
 ) {
   const make = (id, name, visibility = 'private') => ({
@@ -27,7 +28,7 @@ async function setup(
     topics: [],
     size: 10,
   });
-  const repos = [make(1, 'alpha'), make(2, 'beta', 'public')],
+  const repos = [make(1, 'alpha'), make(2, 'beta', 'public'), ...(extra ? [make(3, 'gamma')] : [])],
     mutations = [];
   await (sharedRoutes ? page.context() : page).route('https://api.github.com/**', async (route) => {
     const req = route.request(),
@@ -81,7 +82,7 @@ async function setup(
   await page.locator('summary').filter({ hasText: 'Personal Access Token' }).click();
   await page.locator('#pat').fill('test-only-token');
   await page.locator('#pat-form button').click();
-  await expect(page.locator('#rows > li')).toHaveCount(2);
+  await expect(page.locator('#rows > li')).toHaveCount(extra ? 3 : 2);
   return mutations;
 }
 test('PAT login, filtering, individual visibility confirmation and logout', async ({ page }) => {
@@ -759,4 +760,39 @@ test('reload restores search and selection without sending mutations', async ({ 
   await expect(page.locator('#search')).toHaveValue('alpha');
   await expect(page.locator('#selected-count')).toContainText('1件選択中');
   expect(writes).toHaveLength(0);
+});
+
+test('quick-filter counts, display settings and range selection persist across reload', async ({
+  page,
+}) => {
+  await setup(page, { extra: true });
+  await expect(page.locator('[data-count="all"]')).toHaveText('3');
+  await expect(page.locator('[data-count="public"]')).toHaveText('1');
+  await page.locator('#filters > summary').click();
+  await page.locator('#density').selectOption('compact');
+  await page.locator('#page-size').selectOption('50');
+  await page.locator('#owner-labels').selectOption('short');
+  await expect(page.locator('#dashboard')).toHaveAttribute('data-density', 'compact');
+  await expect(page.locator('.repo-name').first()).toHaveText('alpha');
+  const checks = page.locator('.repo-select input');
+  await checks.nth(0).click();
+  await checks.nth(2).click({ modifiers: ['Shift'] });
+  await expect(page.locator('#selected-count')).toContainText('3件選択中');
+  await page.reload();
+  await expect(page.locator('#bulk-action')).toBeEnabled();
+  await expect(page.locator('#page-size')).toHaveValue('50');
+  await expect(page.locator('#density')).toHaveValue('compact');
+  await expect(page.locator('#selected-count')).toContainText('3件選択中');
+  await expect(page.locator('.repo-name').first()).toHaveText('alpha');
+});
+
+test('all filter clears combined search and visibility', async ({ page }) => {
+  await setup(page);
+  await page.locator('#search').fill('alpha');
+  await expect(page.locator('#rows > li')).toHaveCount(1);
+  await page.locator('[data-filter="visibility"][data-value="public"]').click();
+  await expect(page.locator('#rows > li')).toHaveCount(0);
+  await page.locator('#filter-all').click();
+  await expect(page.locator('#rows > li')).toHaveCount(2);
+  await expect(page.locator('#filter-all')).toHaveAttribute('aria-pressed', 'true');
 });

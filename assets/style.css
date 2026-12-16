@@ -1,5 +1,5 @@
-@import url('./vendor/beercss/button.css?v=20261216-23') layer(material);
-@import url('./vendor/beercss/chip.css?v=20261216-23') layer(material);
+@import url('./vendor/beercss/button.css?v=20261216-24') layer(material);
+@import url('./vendor/beercss/chip.css?v=20261216-24') layer(material);
 * {
   box-sizing: border-box;
 }
@@ -890,10 +890,169 @@ progress {
   border-color: var(--primary);
 }
 
-/* BeerCSS changes the radius on press. Keep the resting shape in every state. */
-button:not(.chip):is(:active, .active) {
-  border-radius: var(--_round) !important;
+/* Match BeerCSS's cascade layer, including its important active-state rule. */
+@layer material {
+  :is(.button, button):not(.chip):active,
+  :is(.button, button):not(.chip).active {
+    border-radius: var(--repodesk-button-radius, var(--_round)) !important;
+  }
 }
-button.icon-button:is(:active, .active) {
-  border-radius: 50% !important;
+button.icon-button {
+  --repodesk-button-radius: 50%;
+}
+@media (max-width: 880px) {
+  button.fab {
+    --repodesk-button-radius: 16px;
+  }
+}
+
+/* Filter chips retain a consistent shape and count all repositories, not just the page. */
+.quick-filters button.chip {
+  border-radius: 999px;
+  min-height: 40px;
+  gap: 6px;
+}
+.quick-filters [data-count] {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.quick-filters #scan-forks {
+  margin-inline-start: auto;
+}
+.display-settings {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+/* Native checkbox semantics, with Material-style visuals. */
+input[type='checkbox'] {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  border: 2px solid var(--muted);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--on-primary);
+  cursor: pointer;
+}
+input[type='checkbox']:is(:checked, :indeterminate) {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+input[type='checkbox']:checked::before {
+  content: '';
+  width: 5px;
+  height: 10px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+input[type='checkbox']:indeterminate::before {
+  content: '';
+  width: 9px;
+  height: 2px;
+  background: currentColor;
+}
+input[type='checkbox']:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+@media (forced-colors: active) {
+  input[type='checkbox'] {
+    appearance: auto;
+  }
+  input[type='checkbox']::before {
+    display: none;
+  }
+}
+
+.repo-language {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.repo-language::before {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--language-color, var(--muted));
+}
+.repo-language[data-language='JavaScript'] {
+  --language-color: #f1e05a;
+}
+.repo-language[data-language='TypeScript'] {
+  --language-color: #3178c6;
+}
+.repo-language[data-language='Java'] {
+  --language-color: #b07219;
+}
+.repo-language[data-language='PHP'] {
+  --language-color: #4f5d95;
+}
+.repo-language[data-language='Python'] {
+  --language-color: #3572a5;
+}
+.repo-language[data-language='C'] {
+  --language-color: #555;
+}
+.repo-language[data-language='C++'] {
+  --language-color: #f34b7d;
+}
+.repo-language[data-language='C#'] {
+  --language-color: #178600;
+}
+.repo-language[data-language='HTML'] {
+  --language-color: #e34c26;
+}
+.repo-language[data-language='CSS'] {
+  --language-color: #663399;
+}
+.repo-language[data-language='Ruby'] {
+  --language-color: #701516;
+}
+.repo-language[data-language='Rust'] {
+  --language-color: #dea584;
+}
+.repo-language[data-language='Go'] {
+  --language-color: #00add8;
+}
+.repo-language[data-language='Shell'] {
+  --language-color: #89e051;
+}
+.repo-language[data-language='Kotlin'] {
+  --language-color: #a97bff;
+}
+#dashboard[data-density='compact'] .repo-row {
+  padding-block: 6px;
+}
+#dashboard[data-density='compact'] .description-preview {
+  -webkit-line-clamp: 1;
+}
+#dashboard[data-density='compact'] .repo-meta {
+  gap: 1px 8px;
+}
+#dashboard[data-density='compact'] .repo-heading {
+  gap: 3px 6px;
+}
+@media (max-width: 520px) {
+  .quick-filters #scan-forks {
+    margin-inline-start: 0;
+  }
+  .selection-panel.has-selection {
+    position: fixed;
+    inset: auto 0 0;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    border-bottom: 0;
+    box-shadow: 0 -4px 16px #0002;
+  }
+  main:has(.selection-panel.has-selection) {
+    padding-bottom: calc(156px + env(safe-area-inset-bottom));
+  }
+  html:has(.selection-panel.has-selection) {
+    scroll-padding-top: 68px;
+    scroll-padding-bottom: 156px;
+  }
 }

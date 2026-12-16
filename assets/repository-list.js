@@ -1,21 +1,35 @@
-import { $, make } from './ui.js?v=20261216-23';
+import { $, make } from './ui.js?v=20261216-24';
 let lastOverview;
 export function renderOverview(repos) {
   if (lastOverview === repos && $('stats').childElementCount) return;
   lastOverview = repos;
   const publicCount = repos.filter((r) => r.visibility === 'public').length,
     privateCount = repos.filter((r) => r.visibility === 'private').length;
+  const archived = repos.filter((r) => r.archived).length;
+  const forks = repos.filter((r) => r.fork).length;
+  const old = repos.filter(
+    (r) => r.pushed_at && Date.parse(r.pushed_at) < Date.now() - 365 * 86400000,
+  ).length;
+  const counts = {
+    all: repos.length,
+    public: publicCount,
+    private: privateCount,
+    archived,
+    fork: forks,
+    old,
+  };
+  for (const el of document.querySelectorAll('[data-count]')) {
+    el.textContent = String(counts[el.dataset.count]);
+    el.title = '全リポジトリ中の件数';
+  }
   $('overview-summary').textContent = publicCount + ' Public / ' + privateCount + ' Private';
   const stats = [
     ['全件', repos.length],
     ['Public', publicCount],
     ['Private', privateCount],
-    ['Archived', repos.filter((r) => r.archived).length],
-    [
-      '1年以上未更新',
-      repos.filter((r) => r.pushed_at && Date.parse(r.pushed_at) < Date.now() - 365 * 86400000)
-        .length,
-    ],
+    ['Archived', archived],
+    ['Fork', forks],
+    ['1年以上未更新', old],
     ['概算容量', (repos.reduce((n, r) => n + (r.size || 0), 0) / 1024).toFixed(1) + ' MiB'],
   ];
   $('stats').replaceChildren(
@@ -26,6 +40,19 @@ export function renderOverview(repos) {
     }),
   );
 }
+const relative = new Intl.RelativeTimeFormat('ja', { numeric: 'auto' });
+function pushDate(value) {
+  const date = new Date(value || '');
+  if (!Number.isFinite(date.getTime())) return make('span', '最終push —');
+  const today = new Date();
+  const day = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+  const days = day(date) - day(today);
+  return make('time', '最終push ' + relative.format(days, 'day'), {
+    dateTime: date.toISOString(),
+    title: date.toLocaleString(),
+  });
+}
+
 export function renderRepositories(
   repos,
   {
@@ -33,6 +60,7 @@ export function renderRepositories(
     expanded,
     busy,
     readOnly,
+    owner,
     onSelect,
     editRepo,
     duplicate,
@@ -53,17 +81,19 @@ export function renderRepositories(
     });
     check.dataset.repoId = String(r.id);
     check.setAttribute('aria-label', r.full_name + 'を選択');
-    check.onchange = () => onSelect(r, check.checked);
+    check.onclick = (event) => onSelect(r, check.checked, event.shiftKey);
     const select = make('label', undefined, { className: 'repo-select' });
     select.append(check);
     const info = make('div', undefined, { className: 'repo-info' });
     const heading = make('div', undefined, { className: 'repo-heading' });
+    const name = owner && r.owner.login.toLowerCase() === owner.toLowerCase() ? r.name : r.full_name;
     heading.append(
-      make('a', r.full_name, {
+      make('a', name, {
         href: 'https://github.com/' + r.full_name.split('/').map(encodeURIComponent).join('/'),
         target: '_blank',
         rel: 'noopener noreferrer',
         className: 'repo-name',
+        title: r.full_name,
       }),
     );
     const tags = make('div', undefined, { className: 'repo-tags' });
@@ -97,11 +127,12 @@ export function renderRepositories(
       info.append(details);
     }
     const meta = make('div', undefined, { className: 'repo-meta' });
-    if (r.language) meta.append(make('span', r.language));
-    meta.append(
-      make('span', '最終push ' + (r.pushed_at ? new Date(r.pushed_at).toLocaleDateString() : '—')),
-      make('span', '★ ' + (r.stargazers_count || 0)),
-    );
+    if (r.language) {
+      const language = make('span', r.language, { className: 'repo-language' });
+      language.dataset.language = r.language;
+      meta.append(language);
+    }
+    meta.append(pushDate(r.pushed_at), make('span', '★ ' + (r.stargazers_count || 0)));
     const actions = make('div', undefined, { className: 'repo-actions' });
     const editDisabled = !r.permissions?.admin || r.archived;
     const menu = make('details', undefined, { className: 'repo-menu' });
@@ -112,7 +143,7 @@ export function renderRepositories(
     svg.setAttribute('class', 'material-icon');
     svg.setAttribute('aria-hidden', 'true');
     const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-    use.setAttribute('href', './assets/vendor/material-icons/sprite.svg?v=20261216-23#more_vert');
+    use.setAttribute('href', './assets/vendor/material-icons/sprite.svg?v=20261216-24#more_vert');
     svg.append(use);
     summary.append(svg);
     const items = make('div', undefined, { className: 'repo-menu-items' });
