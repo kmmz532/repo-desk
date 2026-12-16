@@ -1,6 +1,6 @@
-import { initPwa } from './assets/pwa.js?v=20261216-17';
-import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-17';
-import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-17';
+import { initPwa } from './assets/pwa.js?v=20261216-18';
+import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-18';
+import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-18';
 import {
   loadSession,
   saveSession,
@@ -15,27 +15,29 @@ import {
   listSessions,
   activateSession,
   deactivateSession,
-} from './assets/session.js?v=20261216-17';
-import { bulk as runBulk } from './assets/bulk.js?v=20261216-17';
+} from './assets/session.js?v=20261216-18';
+import { inspectFork, scanForks } from './assets/forks.js?v=20261216-18';
+import { bulk as runBulk } from './assets/bulk.js?v=20261216-18';
 import {
   $,
   make,
   err,
   field,
+  helpChip,
   choice,
   progress,
   resetProgress,
   checkbox,
-} from './assets/ui.js?v=20261216-17';
-import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-17';
-import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-17';
+} from './assets/ui.js?v=20261216-18';
+import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-18';
+import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-18';
 import {
   configured,
   shared,
   initAuth,
   startOAuth,
   finishOAuth,
-} from './assets/auth.js?v=20261216-17';
+} from './assets/auth.js?v=20261216-18';
 let api,
   user,
   cacheId = null,
@@ -48,6 +50,7 @@ let api,
   repos = [],
   selected = new Set(),
   expanded = new Set(),
+  forkCandidates = null,
   page = 0,
   busy = false,
   dialogAction = null,
@@ -68,12 +71,14 @@ function result(r, ok, message) {
   $('operation-summary').textContent = summary;
 }
 function filtered() {
-  return filterRepos(
-    repos,
-    Object.fromEntries(
-      ['search', 'owner', 'visibility', 'state', 'sort', 'age'].map((k) => [k, $(k).value]),
-    ),
+  const filters = Object.fromEntries(
+    ['search', 'owner', 'visibility', 'state', 'sort', 'age'].map((k) => [k, $(k).value]),
   );
+  if (filters.state === 'unused-fork') {
+    filters.state = 'fork';
+    return filterRepos(repos.filter((r) => forkCandidates?.has(r.id)), filters);
+  }
+  return filterRepos(repos, filters);
 }
 function visible() {
   return filtered().slice(page * pageSize, (page + 1) * pageSize);
@@ -131,6 +136,8 @@ function render() {
   $('account-switch').disabled = busy || syncing;
   $('add-account').disabled = busy || syncing;
   $('create').disabled = busy || !fresh;
+  $('scan-forks').disabled = busy || !fresh;
+  $('fork-scan-summary').hidden = $('state').value !== 'unused-fork';
   $('grant-delete')?.toggleAttribute('disabled', busy || !fresh);
   $('grant-workflow')?.toggleAttribute('disabled', busy || !fresh);
   renderRepositories(shown, {
@@ -157,6 +164,12 @@ function render() {
   $('next').disabled = (page + 1) * pageSize >= filteredRepos.length || busy;
 }
 function applyList(list) {
+  if ($('state').value === 'unused-fork') {
+    $('state').value = '';
+    selected.clear();
+  }
+  forkCandidates = null;
+  $('state').querySelector('option[value="unused-fork"]').disabled = true;
   repos = list;
   const ids = new Set(repos.map((r) => r.id));
   selected = new Set([...selected].filter((id) => ids.has(id)));
@@ -181,8 +194,33 @@ function renderAccountChoices() {
   }
   $('saved-accounts').hidden = profiles.length === 0;
 }
+function showAvatar(account) {
+  const image = $('account-avatar');
+  image.onload = image.onerror = null;
+  image.hidden = true;
+  $('account-placeholder').hidden = false;
+  image.removeAttribute('src');
+  if (!account?.avatar_url) return;
+  try {
+    const url = new URL(account.avatar_url);
+    if (url.origin !== 'https://avatars.githubusercontent.com' || url.username || url.password)
+      return;
+    image.onload = () => {
+      image.hidden = false;
+      $('account-placeholder').hidden = true;
+    };
+    image.onerror = () => {
+      image.hidden = true;
+      $('account-placeholder').hidden = false;
+    };
+    image.src = url.href;
+  } catch {
+    // A missing or invalid external avatar must not obscure the account menu.
+  }
+}
 function showAccount(account) {
   user = account;
+  showAvatar(account);
   $('identity').textContent = '@' + account.login;
   $('active-account-label').textContent = '@' + account.login;
   $('active-account-label').hidden = false;
@@ -376,6 +414,9 @@ function logout({ remote = false, switching = false } = {}) {
   $('sort').value = 'updated';
   api = null;
   user = null;
+  showAvatar(null);
+  forkCandidates = null;
+  $('state').querySelector('option[value="unused-fork"]').disabled = true;
   repos = [];
   selected.clear();
   expanded.clear();
@@ -454,6 +495,13 @@ const bulk = (kind) =>
     assertNames,
     featureFields,
     readFeatures,
+    checkDelete: (r) => {
+      if ($('state').value !== 'unused-fork' && !forkCandidates?.has(r.id)) return;
+      if (!forkCandidates?.has(r.id)) throw Error('抽出対象外。');
+      return inspectFork(api, r, user.login).then((matched) => {
+        if (!matched) throw Error('Forkの状態が変わったため削除しない。');
+      });
+    },
   });
 $('dialog-form').onsubmit = async (e) => {
   e.preventDefault();
@@ -544,6 +592,34 @@ $('next').onclick = () => {
 $('select-matches').onclick = () => {
   for (const r of filtered()) selected.add(r.id);
   render();
+};
+$('scan-forks').onclick = () => {
+  open('未変更Forkを探す', async () => {
+    const scan = await scanForks(api, repos, user.login, progress);
+    return () => {
+      forkCandidates = scan.candidates;
+      selected.clear();
+      $('search').value = '';
+      for (const id of ['owner', 'visibility', 'age']) $(id).value = '';
+      $('state').querySelector('option[value="unused-fork"]').disabled = false;
+      $('state').value = 'unused-fork';
+      $('bulk-action').value = '';
+      page = 0;
+      $('fork-scan-summary').textContent =
+        scan.total + '件のForkを対象に確認。候補 ' + scan.candidates.size +
+        '件・未確認 ' + scan.unknown + '件。Issue・Wiki等は未確認。削除前に再検証する。';
+      render();
+    };
+  });
+  $('dialog-body').append(
+    make('p', '自分が所有するForkを調査する。削除は行わない。'),
+    helpChip(
+      '抽出条件',
+      '各ブランチの先端がFork元の同名ブランチと一致、またはその祖先であり、独自のタグがないものを候補とする。過去の操作やIssue・PR・Wiki・リリース・設定は判定しない。APIで確認できないものは除外する。',
+    ),
+    make('p', '結果は削除候補であり、安全に削除できることの保証ではない。'),
+  );
+  $('submit').textContent = '検索';
 };
 $('bulk-action').onchange = render;
 $('bulk-run').onclick = () => bulk($('bulk-action').value);

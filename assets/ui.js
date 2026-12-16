@@ -109,6 +109,7 @@ export function helpChip(label, message) {
   details.append(summary, make('p', message, { className: 'help-content' }));
   details.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && details.open) {
+      event.preventDefault();
       event.stopPropagation();
       details.open = false;
       summary.focus();

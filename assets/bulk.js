@@ -9,7 +9,7 @@ import {
   checkbox,
   copyVisibilityFields,
   readCopyVisibility,
-} from './ui.js?v=20261216-17';
+} from './ui.js?v=20261216-18';
 import {
   bulkRun,
   parseTopics,
@@ -18,8 +18,8 @@ import {
   featurePatch,
   renamePlan,
   restorePatch,
-} from './github.js?v=20261216-17';
-import { visibilityPatch } from './operations.js?v=20261216-17';
+} from './github.js?v=20261216-18';
+import { visibilityPatch } from './operations.js?v=20261216-18';
 export function bulk(kind, context) {
   const {
     api,
@@ -36,6 +36,7 @@ export function bulk(kind, context) {
     assertNames,
     featureFields,
     readFeatures,
+    checkDelete,
   } = context;
   const targets = repos.filter((r) => selected.has(r.id));
   if (!targets.length || (kind === 'delete' && !deleteAllowed)) return;
@@ -141,7 +142,10 @@ export function bulk(kind, context) {
         progress(r.full_name + ' の権限・状態を確認しています…');
         const fresh = await verifyRepo(r, !['copy', 'star', 'unstar'].includes(kind));
         progress(r.full_name + '：' + label + 'を実行しています…');
-        if (kind === 'delete') await api.remove(fresh);
+        if (kind === 'delete') {
+          await checkDelete?.(fresh);
+          await api.remove(fresh);
+        }
         else if (kind === 'archive' || kind === 'unarchive') {
           if (fresh.archived !== (kind === 'unarchive')) throw Error('状態が変わった。');
           await api.update(fresh, { archived: kind === 'archive' });

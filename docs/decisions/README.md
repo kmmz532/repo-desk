@@ -31,3 +31,7 @@
 Git Database APIでBlob/Tree/Commit/Tag/Refを再構築する。Git通信・追加サーバーを必要としないが、コミットや署名の同一性は保証しない。親順序を維持し、Blob/TreeはSHAを照合、再構築後の参照を検証する。空リポジトリではref作成不可のため、新規Privateの初期化コミットを一時refで保持し検証後に除去する。書き込みは逐次で1秒以上間隔を取る。既存宛先の上書きは不可。完全SHA保持が必要な場合は既存Gitコマンド方式を選択する。根拠: [Git refs](https://docs.github.com/en/rest/git/refs)、[Git commits](https://docs.github.com/en/rest/git/commits)、[API best practices](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api)。
 
 補足説明はネイティブdetailsのヘルプチップを再利用。重要警告は常時表示。CSSの短いtransition/animationでMaterialの開閉表現を実装し、動きの抑制設定を尊重する。開閉の状態管理をアニメーション用JSに依存させない。
+
+## Fork整理
+
+日時や既定ブランチのahead数だけでは判定しない。GitHubのブランチ一覧とCompare API、Git ref一覧を用いて、直近のFork元の同名ブランチへの包含とタグ参照の一致を確認する。元にない参照・比較不能な対象は除外。削除時には再確認し、通常の明示確認と権限検証を再利用する。履歴以外の資産と競合の可能性は残る。GitHubのアバターは許可したHTTPSホストのみ直接読み込み、認証トークンを渡さない。アカウント切替時は古い画像を消す。

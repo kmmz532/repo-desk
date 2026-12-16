@@ -147,7 +147,7 @@ export function saveSession(token, source, scopes, remember, account) {
     source,
     scopes: Array.isArray(scopes) ? scopes : null,
     cacheId,
-    account: { id: account.id, login: account.login },
+    account: { id: account.id, login: account.login, avatar_url: account.avatar_url },
   });
   if (!write(kind, prefix + id, value)) return null;
   if (!same) remove(kind, cachePrefix + id);
@@ -227,7 +227,7 @@ export function cacheRepositoryList(cacheId, remember, account, repos) {
     version: 1,
     cacheId,
     savedAt: Date.now(),
-    account: { id: account.id, login: account.login },
+    account: { id: account.id, login: account.login, avatar_url: account.avatar_url },
     repos: repos.map((r) => ({
       ...Object.fromEntries(fields.filter((k) => r[k] !== undefined).map((k) => [k, r[k]])),
       owner: { login: r.owner.login },

@@ -1,5 +1,5 @@
-@import url('./vendor/beercss/button.css?v=20261216-17') layer(material);
-@import url('./vendor/beercss/chip.css?v=20261216-17') layer(material);
+@import url('./vendor/beercss/button.css?v=20261216-18') layer(material);
+@import url('./vendor/beercss/chip.css?v=20261216-18') layer(material);
 * {
   box-sizing: border-box;
 }
@@ -878,4 +878,14 @@ progress {
       color 120ms ease,
       box-shadow 120ms ease;
   }
+}
+
+#account-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+#scan-forks {
+  border-color: var(--primary);
 }

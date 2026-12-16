@@ -3,7 +3,7 @@ const base = 'http://127.0.0.1:8765/';
 test.use({ serviceWorkers: 'block' });
 async function setup(
   page,
-  { scopes = 'repo, delete_repo', remember = false, sharedRoutes = false } = {},
+  { scopes = 'repo, delete_repo', remember = false, sharedRoutes = false, avatar = false, forks = false } = {},
 ) {
   const make = (id, name, visibility = 'private') => ({
     id,
@@ -13,7 +13,7 @@ async function setup(
     visibility,
     private: visibility === 'private',
     archived: false,
-    fork: false,
+    fork: forks && id === 1,
     default_branch: 'main',
     permissions: { admin: true, push: true },
     description: '長い説明文を狭いテーブル列で折り返さないことを確認する。'.repeat(12),
@@ -47,7 +47,7 @@ async function setup(
           'access-control-allow-headers': 'authorization,accept,x-github-api-version,content-type',
         },
       });
-    if (path === '/user') return reply({ login: 'example' });
+    if (path === '/user') return reply({ login: 'example', ...(avatar ? { avatar_url: 'https://avatars.githubusercontent.com/u/1?v=4' } : {}) });
     if (path === '/user/repos') return reply(repos);
     const r = repos.find((r) => path === '/repos/' + r.full_name);
     if (r && method === 'GET') return reply(r);
@@ -612,4 +612,58 @@ test('history help is touch accessible and warnings remain visible', async ({ pa
   await help.locator('summary').press('Escape');
   await expect(help.locator('p')).toBeHidden();
   await expect(page.locator('#dialog')).toBeVisible();
+});
+
+test('account avatar is loaded and cleared on logout', async ({ page }) => {
+  await page.route('https://avatars.githubusercontent.com/**', (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="blue"/></svg>' }),
+  );
+  await setup(page, { avatar: true });
+  await expect(page.locator('#account-avatar')).toBeVisible();
+  await expect(page.locator('#account-placeholder')).toBeHidden();
+  await page.locator('#account-menu > summary').click();
+  await page.locator('#logout').click();
+  await expect(page.locator('#account-avatar')).toBeHidden();
+  await expect(page.locator('#account-placeholder')).toBeVisible();
+});
+test('fork candidates are filtered and deletion rechecks the branch history', async ({ page }) => {
+  const writes = await setup(page, { forks: true });
+  const baseSha = 'a'.repeat(40);
+  let changed = false;
+  await page.route('https://api.github.com/repos/**', async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (req.method() !== 'GET') return route.fallback();
+    const reply = (json) => route.fulfill({
+      json, headers: { 'access-control-allow-origin': '*' },
+    });
+    if (path === '/repos/example/alpha') return reply({
+      id: 1, full_name: 'example/alpha', fork: true, owner: { login: 'example' },
+      permissions: { admin: true }, parent: { id: 10, full_name: 'other/original' },
+      default_branch: 'main',
+    });
+    if (path === '/repos/other/original') return reply({
+      id: 10, full_name: 'other/original', default_branch: 'main',
+    });
+    if (path === '/repos/example/alpha/branches') return reply([
+      { name: 'main', commit: { sha: baseSha } },
+      ...(changed ? [{ name: 'work', commit: { sha: baseSha } }] : []),
+    ]);
+    if (path === '/repos/other/original/branches') return reply([{ name: 'main', commit: { sha: baseSha } }]);
+    if (path === '/repos/example/alpha/git/matching-refs/tags/') return reply([]);
+    return route.fallback();
+  });
+  await page.locator('#scan-forks').click();
+  await page.locator('#submit').click();
+  await expect(page.locator('#fork-scan-summary')).toContainText('候補 1件');
+  await expect(page.locator('#rows > li')).toHaveCount(1);
+  await expect(page.locator('#rows')).toContainText('example/alpha');
+  await page.locator('#select-matches').click();
+  await page.locator('#bulk-action').selectOption('delete');
+  await page.locator('#bulk-run').click();
+  await page.locator('[name=confirmation]').fill('DELETE 1');
+  changed = true;
+  await page.locator('#submit').click();
+  await expect(page.locator('#operation-summary')).toContainText('失敗 1件');
+  expect(writes).toHaveLength(0);
 });
