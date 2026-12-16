@@ -1,5 +1,5 @@
-import { repoPath } from './github.js?v=20261216-21';
-import { $, make, field, progress, helpChip, err } from './ui.js?v=20261216-21';
+import { repoPath } from './github.js?v=20261216-22';
+import { $, make, field, progress, helpChip, err } from './ui.js?v=20261216-22';
 
 const same = (a, b) => a?.toLowerCase() === b?.toLowerCase();
 const ownerPattern = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
@@ -8,7 +8,11 @@ const wait = () => new Promise((resolve) => setTimeout(resolve, 1000));
 export async function transferDestination(api, login) {
   if (!ownerPattern.test(login)) throw Error('移管先のアカウント名が不正。');
   const account = await api.get('/users/' + encodeURIComponent(login));
-  if (!same(account.login, login) || !account.id || !['User', 'Organization'].includes(account.type))
+  if (
+    !same(account.login, login) ||
+    !account.id ||
+    !['User', 'Organization'].includes(account.type)
+  )
     throw Error('移管先を確認できない。');
   return account;
 }
@@ -33,7 +37,8 @@ export async function checkTransfer(api, repo, destination) {
 }
 
 export async function planTransfers(api, repos, destination, report = () => {}) {
-  const ready = [], skipped = [];
+  const ready = [],
+    skipped = [];
   const names = new Map();
   for (const repo of repos) {
     const name = repo.name.toLowerCase();
@@ -42,8 +47,7 @@ export async function planTransfers(api, repos, destination, report = () => {}) 
   for (const repo of repos) {
     report(repo, ready.length + skipped.length, repos.length);
     try {
-      if (names.get(repo.name.toLowerCase()) > 1)
-        throw Error('選択対象同士の移管先名が衝突する。');
+      if (names.get(repo.name.toLowerCase()) > 1) throw Error('選択対象同士の移管先名が衝突する。');
       await checkTransfer(api, repo, destination);
       ready.push(repo);
     } catch (e) {
@@ -54,19 +58,14 @@ export async function planTransfers(api, repos, destination, report = () => {}) 
   return { ready, skipped };
 }
 
-export async function executeTransfers(
-  api,
-  repos,
-  destination,
-  report = () => {},
-  pause = wait,
-) {
+export async function executeTransfers(api, repos, destination, report = () => {}, pause = wait) {
   const account = await transferDestination(api, destination.login);
   if (account.id !== destination.id) throw Error('移管先のアカウントが変わった。');
   const counts = { confirmed: 0, pending: 0, failed: 0, unknown: 0 };
   let done = 0;
   for (const repo of repos) {
-    let state = 'failed', message;
+    let state = 'failed',
+      message;
     try {
       const fresh = await checkTransfer(api, repo, account);
       report(repo, done, repos.length, counts);
@@ -132,8 +131,15 @@ export function transferDialog(targets, { api, open, result, status, selected })
         throw Error('確認文字列が一致しない。');
       progress('移管先を再確認しています…');
       const summary = (counts) =>
-        '確認済み ' + counts.confirmed + '件・要求送信 ' + counts.pending +
-        '件・失敗 ' + counts.failed + '件・状態不明 ' + counts.unknown + '件';
+        '確認済み ' +
+        counts.confirmed +
+        '件・要求送信 ' +
+        counts.pending +
+        '件・失敗 ' +
+        counts.failed +
+        '件・状態不明 ' +
+        counts.unknown +
+        '件';
       const counts = await executeTransfers(
         api,
         ready,
@@ -164,7 +170,11 @@ export function transferDialog(targets, { api, open, result, status, selected })
       $('dialog-body').append(make('p', '対象外 ' + skipped.length + '件'), excluded);
     }
     $('dialog-body').append(
-      make('p', '同名の非公開リポジトリやForkネットワーク等は事前に判定できない場合がある。移管先で全件の所有権を確認するまで元アカウントを削除しないこと。', { className: 'danger' }),
+      make(
+        'p',
+        '同名の非公開リポジトリやForkネットワーク等は事前に判定できない場合がある。移管先で全件の所有権を確認するまで元アカウントを削除しないこと。',
+        { className: 'danger' },
+      ),
     );
     if (!ready.length) {
       $('submit').disabled = true;

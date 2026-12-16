@@ -9,7 +9,7 @@ import {
   checkbox,
   copyVisibilityFields,
   readCopyVisibility,
-} from './ui.js?v=20261216-21';
+} from './ui.js?v=20261216-22';
 import {
   bulkRun,
   parseTopics,
@@ -18,8 +18,8 @@ import {
   featurePatch,
   renamePlan,
   restorePatch,
-} from './github.js?v=20261216-21';
-import { visibilityPatch } from './operations.js?v=20261216-21';
+} from './github.js?v=20261216-22';
+import { visibilityPatch } from './operations.js?v=20261216-22';
 export function bulk(kind, context) {
   const {
     api,

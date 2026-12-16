@@ -4,8 +4,12 @@ import { planTransfers, executeTransfers } from '../assets/transfer.js';
 
 const destination = { id: 9, login: 'next', type: 'User' };
 const source = (id, name, archived = false) => ({
-  id, name, full_name: 'old/' + name, owner: { login: 'old' },
-  archived, permissions: { admin: true },
+  id,
+  name,
+  full_name: 'old/' + name,
+  owner: { login: 'old' },
+  archived,
+  permissions: { admin: true },
 });
 function fixture({ conflict = false, immediate = false, ambiguous = false } = {}) {
   const repos = [source(1, 'one'), source(2, 'two', true)];
@@ -41,7 +45,13 @@ test('preflight skips archived or colliding repositories without mutations', asy
 test('transfer request is not counted as confirmed until ownership and ID match', async () => {
   for (const options of [{}, { immediate: true }, { ambiguous: true }]) {
     const { api, repos, calls } = fixture(options);
-    const counts = await executeTransfers(api, [repos[0]], destination, () => {}, async () => {});
+    const counts = await executeTransfers(
+      api,
+      [repos[0]],
+      destination,
+      () => {},
+      async () => {},
+    );
     assert.deepEqual(calls, [[1, 'next', 'one']]);
     assert.equal(counts.confirmed, options.immediate ? 1 : 0);
     assert.equal(counts.pending, !options.immediate && !options.ambiguous ? 1 : 0);

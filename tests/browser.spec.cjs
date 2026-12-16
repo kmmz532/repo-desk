@@ -698,7 +698,9 @@ test('fork candidates are filtered and deletion rechecks the branch history', as
   expect(writes).toHaveLength(0);
 });
 
-test('account transfer checks all owned repositories and requires explicit confirmation', async ({ page }) => {
+test('account transfer checks all owned repositories and requires explicit confirmation', async ({
+  page,
+}) => {
   const writes = await setup(page);
   const sent = [];
   await page.route('https://api.github.com/users/next', (route) =>

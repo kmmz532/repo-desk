@@ -1,6 +1,6 @@
-import { initPwa } from './assets/pwa.js?v=20261216-21';
-import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-21';
-import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-21';
+import { initPwa } from './assets/pwa.js?v=20261216-22';
+import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-22';
+import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-22';
 import {
   loadSession,
   saveSession,
@@ -15,10 +15,10 @@ import {
   listSessions,
   activateSession,
   deactivateSession,
-} from './assets/session.js?v=20261216-21';
-import { inspectFork, scanForks } from './assets/forks.js?v=20261216-21';
-import { transferDialog } from './assets/transfer.js?v=20261216-21';
-import { bulk as runBulk } from './assets/bulk.js?v=20261216-21';
+} from './assets/session.js?v=20261216-22';
+import { inspectFork, scanForks } from './assets/forks.js?v=20261216-22';
+import { transferDialog } from './assets/transfer.js?v=20261216-22';
+import { bulk as runBulk } from './assets/bulk.js?v=20261216-22';
 import {
   $,
   make,
@@ -29,16 +29,16 @@ import {
   progress,
   resetProgress,
   checkbox,
-} from './assets/ui.js?v=20261216-21';
-import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-21';
-import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-21';
+} from './assets/ui.js?v=20261216-22';
+import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-22';
+import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-22';
 import {
   configured,
   shared,
   initAuth,
   startOAuth,
   finishOAuth,
-} from './assets/auth.js?v=20261216-21';
+} from './assets/auth.js?v=20261216-22';
 let api,
   user,
   cacheId = null,
@@ -68,8 +68,13 @@ function setSyncing(value) {
 function result(r, ok, message) {
   $('history').open = true;
   const label =
-    ok === 'pending' ? '要求送信' : ok === 'unknown' ? '状態不明' :
-      ok === true || ok === 'confirmed' ? '成功' : '失敗';
+    ok === 'pending'
+      ? '要求送信'
+      : ok === 'unknown'
+        ? '状態不明'
+        : ok === true || ok === 'confirmed'
+          ? '成功'
+          : '失敗';
   const summary = label + ': ' + r + ' — ' + message;
   $('results').prepend(make('li', summary));
   $('operation-summary').textContent = summary;
@@ -634,11 +639,9 @@ $('scan-forks').onclick = () => {
   $('submit').textContent = '検索';
 };
 $('bulk-action').onchange = render;
-const openTransfers = (targets) =>
-  transferDialog(targets, { api, open, result, status, selected });
+const openTransfers = (targets) => transferDialog(targets, { api, open, result, status, selected });
 $('bulk-run').onclick = () => {
-  if ($('bulk-action').value === 'transfer')
-    openTransfers(repos.filter((r) => selected.has(r.id)));
+  if ($('bulk-action').value === 'transfer') openTransfers(repos.filter((r) => selected.has(r.id)));
   else bulk($('bulk-action').value);
 };
 $('transfer-account').onclick = () => {
