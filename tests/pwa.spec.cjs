@@ -78,3 +78,24 @@ test('activation removes only old caches in the application scope', async ({ pag
   expect(names).toContain('low-latte:pwa:http://127.0.0.1:8765/another-app/:old-release');
   expect(names).toContain('unrelated-app-cache');
 });
+
+test('theme follows system or persists explicit preference offline', async ({ page, context }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('http://127.0.0.1:8765/');
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await page.locator('#account-menu > summary').click();
+  await page.locator('#theme-preference').selectOption('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(17, 19, 24)');
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.locator('#account-menu > summary').click();
+  await page.locator('#theme-preference').selectOption('light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(250, 249, 255)');
+  await page.locator('#theme-preference').selectOption('auto');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(17, 19, 24)');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(250, 249, 255)');
+});

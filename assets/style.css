@@ -1,5 +1,5 @@
-@import url('./vendor/beercss/button.css?v=20261216-34') layer(material);
-@import url('./vendor/beercss/chip.css?v=20261216-34') layer(material);
+@import url('./vendor/beercss/button.css?v=20261216-35') layer(material);
+@import url('./vendor/beercss/chip.css?v=20261216-35') layer(material);
 * {
   box-sizing: border-box;
 }
@@ -23,6 +23,15 @@
   --blue: var(--primary);
   --danger: light-dark(#ba1a1a, #ffb4ab);
   --selected: color-mix(in srgb, var(--primary) 8%, var(--panel));
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+.theme-field {
+  margin: 4px 0;
 }
 body {
   margin: 0;
