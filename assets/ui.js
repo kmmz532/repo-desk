@@ -1,4 +1,4 @@
-import { bindHelp } from './help.js?v=20261216-26';
+import { bindHelp } from './help.js?v=20261216-27';
 
 export const $ = (id) => document.getElementById(id);
 export const make = (tag, text, props = {}) => {
@@ -41,6 +41,56 @@ export function progress(message = '', done, total) {
   $('phase-progress-group').hidden = !message;
   updateProgress('phase-progress', done, total);
   updateProgressPanel();
+}
+// Track actual API events, not a simulated progress percentage.
+export function monitorRequests(api) {
+  const line = make('p', '', { className: 'muted', id: 'request-monitor' });
+  $('dialog-progress-panel').append(line);
+  const started = performance.now();
+  const pending = new Map();
+  let succeeded = 0,
+    failed = 0,
+    lastResponse = null;
+  const seconds = (ms) => Math.floor(ms / 1000) + '秒';
+  function render() {
+    const now = performance.now();
+    const current = pending.values().next().value;
+    const state = current
+      ? (now - current.started >= 10000 ? 'GitHub応答待ち（長時間）' : 'GitHubと通信中') +
+        ' ' +
+        pending.size +
+        '件・最長 ' +
+        seconds(now - current.started)
+      : '通信なし（処理中または送信間隔の調整中）';
+    line.textContent =
+      state +
+      '｜経過 ' +
+      seconds(now - started) +
+      '｜成功 ' +
+      succeeded +
+      '件・失敗 ' +
+      failed +
+      '件' +
+      (lastResponse === null ? '' : '｜最終応答 ' + seconds(now - lastResponse) + '前');
+    line.title = current ? current.method + ' ' + current.path : '';
+  }
+  const unsubscribe = api.observeRequests((event) => {
+    if (event.phase === 'start') pending.set(event.id, { ...event, started: performance.now() });
+    else {
+      pending.delete(event.id);
+      lastResponse = performance.now();
+      if (event.phase === 'success') succeeded++;
+      else failed++;
+    }
+    render();
+  });
+  render();
+  const timer = setInterval(render, 1000);
+  return () => {
+    clearInterval(timer);
+    unsubscribe();
+    line.remove();
+  };
 }
 export function batchProgress(label, done, total, succeeded, failed) {
   const message =

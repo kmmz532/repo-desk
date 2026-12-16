@@ -1,4 +1,4 @@
-import { closeHelp } from './help.js?v=20261216-26';
+import { closeHelp } from './help.js?v=20261216-27';
 import {
   $,
   make,
@@ -8,10 +8,11 @@ import {
   checkbox,
   progress,
   batchProgress,
+  monitorRequests,
   copyVisibilityFields,
   readCopyVisibility,
   helpChip,
-} from './ui.js?v=20261216-26';
+} from './ui.js?v=20261216-27';
 import {
   repoPath,
   validBranch,
@@ -20,9 +21,9 @@ import {
   featurePatch,
   branchMerged,
   gitCopyCommands,
-} from './github.js?v=20261216-26';
-import { visibilityPatch } from './operations.js?v=20261216-26';
-import { copyHistory } from './history.js?v=20261216-26';
+} from './github.js?v=20261216-27';
+import { visibilityPatch } from './operations.js?v=20261216-27';
+import { copyHistory } from './history.js?v=20261216-27';
 export function repositoryDialogs(context) {
   const { api, user, open, ownerInput, assertNames, verifyRepo, snapshot, result } = context;
   function createRepo() {
@@ -367,6 +368,7 @@ export function repositoryDialogs(context) {
         };
         $('dialog-body').prepend(cancel);
         let copied;
+        const stopMonitoring = monitorRequests(api);
         try {
           copied = await copyHistory(
             api,
@@ -386,6 +388,7 @@ export function repositoryDialogs(context) {
             },
           );
         } finally {
+          stopMonitoring();
           cancel.remove();
         }
         result(

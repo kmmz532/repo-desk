@@ -179,3 +179,35 @@ test('history copy can pin a selected commit', () => {
   assert.match(command, /&&/);
   assert.throws(() => gitCopyCommands('a/b', 'a/c', 'main', 'invalid'));
 });
+
+test('API telemetry reports actual pending and completed requests without exposing credentials', async () => {
+  let complete;
+  const api = new GitHub('secret-token', () => new Promise((resolve) => (complete = resolve)));
+  const events = [];
+  const unsubscribe = api.observeRequests((event) => events.push(event));
+  const request = api.get('/user');
+  assert.equal(events[0].phase, 'start');
+  complete(new Response('{"login":"example"}'));
+  await request;
+  assert.equal(events[1].phase, 'success');
+  assert.equal(events[1].id, events[0].id);
+  assert.ok(!JSON.stringify(events).includes('secret-token'));
+  unsubscribe();
+});
+
+test('API cancellation aborts an in-flight GET and reports failure', async () => {
+  const controller = new AbortController();
+  const events = [];
+  const api = new GitHub(
+    'fake',
+    (url, { signal }) =>
+      new Promise((resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      }),
+  );
+  api.observeRequests((event) => events.push(event.phase));
+  const request = api.get('/user', { signal: controller.signal });
+  controller.abort(Error('cancelled'));
+  await assert.rejects(request, /cancelled/);
+  assert.deepEqual(events, ['start', 'failure']);
+});

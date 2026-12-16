@@ -1,4 +1,4 @@
-import { repoPath, validBranch } from './github.js?v=20261216-26';
+import { repoPath, validBranch } from './github.js?v=20261216-27';
 
 const limits = { commits: 500, trees: 2000, blobs: 2000, bytes: 50 * 1024 * 1024, refs: 100 };
 const shaPattern = /^[a-f0-9]{40}$/i;
@@ -17,14 +17,7 @@ function identity(person) {
 
 // Postorder traversal preserves parent order, including merge commits.
 // Preflight collects metadata only; file bytes are fetched during transfer.
-export async function planHistory(
-  api,
-  source,
-  heads,
-  includeTags,
-  progress = () => {},
-  signal,
-) {
+export async function planHistory(api, source, heads, includeTags, progress = () => {}, signal) {
   const root = repoPath(source);
   const commits = new Map(),
     trees = new Map(),
@@ -35,7 +28,7 @@ export async function planHistory(
   const checkCancelled = () => signal?.throwIfAborted();
   const get = async (path) => {
     checkCancelled();
-    const value = await api.get(root + path);
+    const value = await api.get(root + path, { signal });
     checkCancelled();
     return value;
   };
@@ -49,9 +42,7 @@ export async function planHistory(
     treeQueue.push(sha);
   }
   function reportTrees() {
-    progress(
-      'Treeを調査中… ' + trees.size + ' / ' + queued.size + '件・Blob ' + blobs.size + '件',
-    );
+    progress('Treeを調査中… ' + trees.size + ' / ' + queued.size + '件・Blob ' + blobs.size + '件');
   }
   async function inspectTrees() {
     // Fetch independent immutable trees in small batches; never parallelize writes.
@@ -95,9 +86,7 @@ export async function planHistory(
     if (commits.size + visiting.size >= limits.commits)
       throw Error('履歴が500コミットを超えている。Gitコマンド方式を使用すること。');
     visiting.add(sha);
-    progress(
-      'コミットを調査中… ' + (commits.size + visiting.size) + '件・' + sha.slice(0, 8),
-    );
+    progress('コミットを調査中… ' + (commits.size + visiting.size) + '件・' + sha.slice(0, 8));
     const commit = await get('/git/commits/' + sha);
     if (commit.sha !== sha) throw Error('コミットSHAが一致しない。');
     identity(commit.author);
@@ -240,6 +229,7 @@ export async function copyHistory(
         }
         entries.push({ path: entry.path, mode: entry.mode, type: entry.type, sha: entry.sha });
       }
+      progress('Treeを保存中… ' + (treeMap.size + 1) + ' / ' + plan.trees.size + '件');
       const saved = await write('/git/trees', 'POST', { tree: entries });
       if (saved.sha !== sha) throw Error('Tree SHAが一致しない。');
       treeMap.set(sha, saved.sha);
@@ -264,6 +254,7 @@ export async function copyHistory(
     for (const [sha, tag] of plan.tags) {
       const object = (tag.object.type === 'tag' ? tagMap : commitMap).get(tag.object.sha);
       if (!object) throw Error('タグの参照先が不足している。');
+      progress('タグを保存中… ' + (tagMap.size + 1) + ' / ' + plan.tags.size + '件');
       const saved = await write('/git/tags', 'POST', {
         tag: tag.tag,
         message: tag.message,

@@ -4,14 +4,55 @@ export class GitHub {
     this.token = token;
     this.transport = transport;
     this.scopes = null;
+    this.requestListeners = new Set();
   }
-  async request(path, method = 'GET', body) {
+  observeRequests(listener) {
+    this.requestListeners.add(listener);
+    return () => this.requestListeners.delete(listener);
+  }
+  notifyRequest(event) {
+    for (const listener of this.requestListeners) {
+      try {
+        listener(event);
+      } catch {
+        // Diagnostics must never alter the result of a mutation.
+      }
+    }
+  }
+  async request(path, method = 'GET', body, { signal, timeoutMs } = {}) {
     if (!path.startsWith('/') || path.startsWith('//')) throw new Error('Invalid API path');
+    const timeout = timeoutMs ?? (method === 'GET' ? 15000 : 60000);
+    const deadline = AbortSignal.timeout(timeout);
+    const combined = signal ? AbortSignal.any([signal, deadline]) : deadline;
+    combined.throwIfAborted();
+    const id = {};
+    this.notifyRequest({ id, phase: 'start', method, path });
+    try {
+      const result = await this.performRequest(path, method, body, combined);
+      this.notifyRequest({ id, phase: 'success', method, path });
+      return result;
+    } catch (error) {
+      this.notifyRequest({ id, phase: 'failure', method, path, status: error.status });
+      if (signal?.aborted) throw signal.reason;
+      if (deadline.aborted)
+        throw Error(
+          method +
+            ' ' +
+            path +
+            '：' +
+            timeout / 1000 +
+            '秒でタイムアウト。' +
+            (method === 'GET' ? '通信状況を確認すること。' : '結果不明。GitHub側を確認すること。'),
+        );
+      throw error;
+    }
+  }
+  async performRequest(path, method, body, signal) {
     const response = await this.transport(origin + path, {
       method,
       redirect: 'error',
       cache: 'no-store',
-      ...(method === 'GET' ? { signal: AbortSignal.timeout(15000) } : {}),
+      signal,
       headers: {
         Authorization: 'Bearer ' + this.token,
         Accept: 'application/vnd.github+json',
@@ -41,8 +82,8 @@ export class GitHub {
       link: response.headers.get('Link'),
     };
   }
-  async get(path) {
-    return (await this.request(path)).data;
+  async get(path, options) {
+    return (await this.request(path, 'GET', undefined, options)).data;
   }
   async paginate(path) {
     const all = [];
