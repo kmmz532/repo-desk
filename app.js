@@ -1,6 +1,6 @@
-import { initPwa } from './assets/pwa.js?v=20261216-22';
-import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-22';
-import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-22';
+import { initPwa } from './assets/pwa.js?v=20261216-23';
+import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-23';
+import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-23';
 import {
   loadSession,
   saveSession,
@@ -15,10 +15,10 @@ import {
   listSessions,
   activateSession,
   deactivateSession,
-} from './assets/session.js?v=20261216-22';
-import { inspectFork, scanForks } from './assets/forks.js?v=20261216-22';
-import { transferDialog } from './assets/transfer.js?v=20261216-22';
-import { bulk as runBulk } from './assets/bulk.js?v=20261216-22';
+} from './assets/session.js?v=20261216-23';
+import { inspectFork, scanForks } from './assets/forks.js?v=20261216-23';
+import { transferDialog } from './assets/transfer.js?v=20261216-23';
+import { bulk as runBulk } from './assets/bulk.js?v=20261216-23';
 import {
   $,
   make,
@@ -29,16 +29,17 @@ import {
   progress,
   resetProgress,
   checkbox,
-} from './assets/ui.js?v=20261216-22';
-import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-22';
-import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-22';
+} from './assets/ui.js?v=20261216-23';
+import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-23';
+import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-23';
 import {
   configured,
   shared,
   initAuth,
   startOAuth,
   finishOAuth,
-} from './assets/auth.js?v=20261216-22';
+} from './assets/auth.js?v=20261216-23';
+import { recoveryStore, recoverableTargets } from './assets/recovery.js?v=20261216-23';
 let api,
   user,
   cacheId = null,
@@ -60,6 +61,73 @@ let api,
   activeRemember = false,
   externalLogout = false;
 const pageSize = 30;
+let restoredView = false;
+const filterIds = ['search', 'owner', 'visibility', 'state', 'sort', 'age', 'bulk-action'];
+const viewKey = () => 'repo-desk:view:v1:' + cacheId;
+const journal = () => recoveryStore(sessionStorage, 'repo-desk:job:v1:' + cacheId);
+function saveView() {
+  if (!cacheId || !verified || !restoredView) return;
+  try {
+    sessionStorage.setItem(
+      viewKey(),
+      JSON.stringify({
+        filters: Object.fromEntries(filterIds.map((id) => [id, $(id).value])),
+        selected: [...selected],
+        page,
+        results: [...$('results').children].slice(0, 100).map((el) => el.textContent),
+      }),
+    );
+  } catch {}
+}
+function restoreView() {
+  if (restoredView) return;
+  restoredView = true;
+  if (!cacheId) return;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(viewKey()));
+    if (!saved) return;
+    for (const id of filterIds) {
+      if (id === 'state' && saved.filters?.[id] === 'unused-fork') continue;
+      if (typeof saved.filters?.[id] === 'string') $(id).value = saved.filters[id];
+    }
+    const ids = new Set(repos.map((r) => r.id));
+    // Fork candidates require a fresh scan before selection can be restored.
+    selected = new Set(
+      saved.filters?.state === 'unused-fork' ? [] : (saved.selected || []).filter((id) => ids.has(id)),
+    );
+    page = Number.isSafeInteger(saved.page) ? Math.max(0, saved.page) : 0;
+    $('results').replaceChildren(...(saved.results || []).slice(0, 100).map((s) => make('li', s)));
+  } catch {}
+}
+function showRecovery() {
+  const panel = $('recovery-panel');
+  const job = cacheId && verified ? journal().read() : null;
+  const pending = job?.items.filter((item) => item.state === 'pending') || [];
+  const uncertain = job?.items.filter((item) => ['running', 'unknown'].includes(item.state)) || [];
+  panel.hidden = busy || (!pending.length && !uncertain.length);
+  if (panel.hidden) return;
+  const targets = recoverableTargets(job, repos);
+  $('recovery-summary').textContent =
+    job.kind + '：未処理 ' + pending.length + '件・要確認 ' + uncertain.length + '件';
+  $('recovery-items').replaceChildren(
+    ...uncertain.map((item) => make('li', item.repo.full_name + ' — GitHubで結果を確認すること。')),
+    ...pending
+      .filter((item) => !targets.some((r) => r.id === item.repo.id))
+      .map((item) => make('li', item.repo.full_name + ' — 対象が変化したため再開対象外。')),
+  );
+  $('resume-job').disabled = !fresh || !targets.length;
+}
+function beginJob(kind, targets, fields, resume = false) {
+  if (!cacheId)
+    throw Error('ログイン情報を保存できないため、安全に一括操作を開始できない。');
+  return journal().begin(kind, targets, fields, [...(forkCandidates || [])], resume);
+}
+const markJob = (job, repo, state, message) => journal().mark(job, repo, state, message);
+window.addEventListener('beforeunload', (event) => {
+  if (!busy) return;
+  event.preventDefault();
+  event.returnValue = '';
+});
 const status = (text) => ($('status').textContent = text);
 function setSyncing(value) {
   syncing = value;
@@ -78,6 +146,7 @@ function result(r, ok, message) {
   const summary = label + ': ' + r + ' — ' + message;
   $('results').prepend(make('li', summary));
   $('operation-summary').textContent = summary;
+  saveView();
 }
 function filtered() {
   const filters = Object.fromEntries(
@@ -107,9 +176,8 @@ function render() {
     (filteredRepos.length
       ? '（' + (page * pageSize + 1) + '–' + (page * pageSize + shown.length) + '件目）'
       : '');
-  const hiddenSelected = [...selected].filter(
-    (id) => !filteredRepos.some((r) => r.id === id),
-  ).length;
+  const filteredIds = new Set(filteredRepos.map((r) => r.id));
+  const hiddenSelected = [...selected].filter((id) => !filteredIds.has(id)).length;
   $('selected-count').textContent =
     selected.size + '件選択中' + (hiddenSelected ? '（絞り込み外 ' + hiddenSelected + '件）' : '');
   $('select-all').checked = shown.length > 0 && shown.every((r) => selected.has(r.id));
@@ -139,7 +207,10 @@ function render() {
     ['owner', 'visibility', 'state', 'age'].filter((id) => $(id).value).length +
     ($('sort').value !== 'updated' ? 1 : 0);
   $('filter-count').textContent = n ? '(' + n + ')' : '';
-  $('permission-state').textContent = deleteAllowed ? '利用可能' : '未付与';
+  const scopes = api?.scopes ?? authScopes;
+  const allGranted = scopes?.includes('delete_repo') && scopes.includes('workflow');
+  $('permission-tools').hidden = Boolean(allGranted);
+  if (allGranted) $('permission-tools').open = false;
   $('delete-note').textContent = deleteAllowed
     ? '完全削除には対象一覧と確認文字列が必要。'
     : 'delete_repo 権限を追加するか、対応するPATを利用する。';
@@ -175,6 +246,8 @@ function render() {
     page + 1 + ' / ' + Math.max(1, Math.ceil(filteredRepos.length / pageSize));
   $('prev').disabled = page === 0 || busy;
   $('next').disabled = (page + 1) * pageSize >= filteredRepos.length || busy;
+  showRecovery();
+  saveView();
 }
 function applyList(list) {
   if ($('state').value === 'unused-fork') {
@@ -297,6 +370,7 @@ async function refresh() {
     });
     if (api !== current || externalLogout) return;
     applyList(list);
+    restoreView();
     lastSynced = Date.now();
     fresh = true;
     setPermissions(current, authSource, authScopes);
@@ -401,6 +475,13 @@ async function login(token, source, grantedScopes = null, remember = false, rest
 }
 function logout({ remote = false, switching = false } = {}) {
   session++;
+  if (!switching && cacheId) {
+    try {
+      journal().clear();
+      sessionStorage.removeItem(viewKey());
+    } catch {}
+  }
+  restoredView = false;
   if (!remote && !switching) clearSession();
   else deactivateSession();
   activeRemember = false;
@@ -492,12 +573,16 @@ const snapshot = (source, owner, name, sha, skipWorkflows, visibility = 'private
     result,
     visibility,
   });
-const bulk = (kind) =>
+const bulk = (kind, recovery = null, targets = repos) =>
   runBulk(kind, {
     api,
     user,
-    repos,
+    repos: targets,
     selected,
+    allRepos: repos,
+    recovery,
+    beginJob,
+    markJob,
     deleteAllowed,
     status,
     open,
@@ -509,8 +594,9 @@ const bulk = (kind) =>
     featureFields,
     readFeatures,
     checkDelete: (r) => {
-      if ($('state').value !== 'unused-fork' && !forkCandidates?.has(r.id)) return;
-      if (!forkCandidates?.has(r.id)) throw Error('抽出対象外。');
+      const wasCandidate = recovery?.forks?.includes(r.id) || forkCandidates?.has(r.id);
+      if ($('state').value !== 'unused-fork' && !wasCandidate) return;
+      if (!wasCandidate) throw Error('抽出対象外。');
       return inspectFork(api, r, user.login).then((matched) => {
         if (!matched) throw Error('Forkの状態が変わったため削除しない。');
       });
@@ -639,7 +725,21 @@ $('scan-forks').onclick = () => {
   $('submit').textContent = '検索';
 };
 $('bulk-action').onchange = render;
-const openTransfers = (targets) => transferDialog(targets, { api, open, result, status, selected });
+const openTransfers = (targets, recovery = null) =>
+  transferDialog(targets, { api, open, result, status, selected, recovery, beginJob, markJob });
+$('resume-job').onclick = () => {
+  if (busy || !fresh) return;
+  const job = journal().read();
+  if (!job) return;
+  const targets = recoverableTargets(job, repos);
+  if (job.kind === 'transfer') openTransfers(targets, job);
+  else bulk(job.kind, job, targets);
+};
+$('discard-job').onclick = () => {
+  if (busy || !confirm('再開情報を破棄する。GitHub側の操作は取り消されない。続行する？')) return;
+  journal().clear();
+  showRecovery();
+};
 $('bulk-run').onclick = () => {
   if ($('bulk-action').value === 'transfer') openTransfers(repos.filter((r) => selected.has(r.id)));
   else bulk($('bulk-action').value);

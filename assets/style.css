@@ -1,5 +1,5 @@
-@import url('./vendor/beercss/button.css?v=20261216-22') layer(material);
-@import url('./vendor/beercss/chip.css?v=20261216-22') layer(material);
+@import url('./vendor/beercss/button.css?v=20261216-23') layer(material);
+@import url('./vendor/beercss/chip.css?v=20261216-23') layer(material);
 * {
   box-sizing: border-box;
 }
@@ -888,4 +888,12 @@ progress {
 }
 #scan-forks {
   border-color: var(--primary);
+}
+
+/* BeerCSS changes the radius on press. Keep the resting shape in every state. */
+button:not(.chip):is(:active, .active) {
+  border-radius: var(--_round) !important;
+}
+button.icon-button:is(:active, .active) {
+  border-radius: 50% !important;
 }

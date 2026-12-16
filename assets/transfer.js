@@ -1,5 +1,5 @@
-import { repoPath } from './github.js?v=20261216-22';
-import { $, make, field, progress, helpChip, err } from './ui.js?v=20261216-22';
+import { repoPath } from './github.js?v=20261216-23';
+import { $, make, field, progress, helpChip, err } from './ui.js?v=20261216-23';
 
 const same = (a, b) => a?.toLowerCase() === b?.toLowerCase();
 const ownerPattern = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
@@ -99,7 +99,10 @@ export async function executeTransfers(api, repos, destination, report = () => {
   return counts;
 }
 
-export function transferDialog(targets, { api, open, result, status, selected }) {
+export function transferDialog(
+  targets,
+  { api, open, result, status, selected, recovery, beginJob, markJob },
+) {
   if (!targets.length) {
     status('移管対象がない。');
     return;
@@ -111,7 +114,11 @@ export function transferDialog(targets, { api, open, result, status, selected })
     );
     return () => confirmTransfers(destination, plan);
   });
-  field('移管先のGitHubユーザー名・Organization名', 'transfer-owner').required = true;
+  field(
+    '移管先のGitHubユーザー名・Organization名',
+    'transfer-owner',
+    recovery?.fields?.owner || '',
+  ).required = true;
   $('dialog-body').append(
     make('p', targets.length + '件のリポジトリを確認する。'),
     helpChip(
@@ -140,15 +147,22 @@ export function transferDialog(targets, { api, open, result, status, selected })
         '件・状態不明 ' +
         counts.unknown +
         '件';
+      const job = beginJob('transfer', ready, { owner: destination.login }, !!recovery);
       const counts = await executeTransfers(
         api,
         ready,
         destination,
         (repo, done, total, counts, state, message) => {
           if (state) {
+            markJob(
+              job,
+              repo,
+              state === 'confirmed' || state === 'pending' ? 'done' : state,
+              message,
+            );
             result(repo.full_name, state, message);
             if (state === 'confirmed' || state === 'pending') selected.delete(repo.id);
-          }
+          } else markJob(job, repo, 'running');
           progress(
             '移管 ' + done + ' / ' + total + '件 — ' + repo.full_name + '：' + summary(counts),
             done,

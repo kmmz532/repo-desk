@@ -9,22 +9,23 @@ import {
   checkbox,
   copyVisibilityFields,
   readCopyVisibility,
-} from './ui.js?v=20261216-22';
+} from './ui.js?v=20261216-23';
 import {
-  bulkRun,
   parseTopics,
   changeTopics,
   copyPlan,
   featurePatch,
   renamePlan,
   restorePatch,
-} from './github.js?v=20261216-22';
-import { visibilityPatch } from './operations.js?v=20261216-22';
+} from './github.js?v=20261216-23';
+import { recoveryFields } from './recovery.js?v=20261216-23';
+import { visibilityPatch } from './operations.js?v=20261216-23';
 export function bulk(kind, context) {
   const {
     api,
     user,
     repos,
+    allRepos,
     selected,
     deleteAllowed,
     status,
@@ -37,8 +38,11 @@ export function bulk(kind, context) {
     featureFields,
     readFeatures,
     checkDelete,
+    recovery,
+    beginJob,
+    markJob,
   } = context;
-  const targets = repos.filter((r) => selected.has(r.id));
+  const targets = recovery ? repos : repos.filter((r) => selected.has(r.id));
   if (!targets.length || (kind === 'delete' && !deleteAllowed)) return;
   const label = {
     features: '機能設定',
@@ -95,7 +99,7 @@ export function bulk(kind, context) {
         form.get('suffix'),
       );
       if (!form.has('confirm-rename')) throw Error('変更先を確認する。');
-      const existing = new Set(repos.map((r) => r.full_name.toLowerCase()));
+      const existing = new Set(allRepos.map((r) => r.full_name.toLowerCase()));
       if (
         plan.some(
           (p) =>
@@ -136,88 +140,97 @@ export function bulk(kind, context) {
       succeeded = 0,
       failed = 0;
     batchProgress(label, done, eligible.length, succeeded, failed);
-    await bulkRun(
-      eligible,
-      async (r) => {
-        progress(r.full_name + ' の権限・状態を確認しています…');
-        const fresh = await verifyRepo(r, !['copy', 'star', 'unstar'].includes(kind));
-        progress(r.full_name + '：' + label + 'を実行しています…');
-        if (kind === 'delete') {
-          await checkDelete?.(fresh);
-          await api.remove(fresh);
-        } else if (kind === 'archive' || kind === 'unarchive') {
-          if (fresh.archived !== (kind === 'unarchive')) throw Error('状態が変わった。');
-          await api.update(fresh, { archived: kind === 'archive' });
-        } else if (kind === 'features') {
-          if (fresh.archived) throw Error('アーカイブ済み。');
-          const patch = featurePatch(fresh, readFeatures(form));
-          if (Object.keys(patch).length) await api.update(fresh, patch);
-        } else if (kind === 'rename') {
-          const p = plan.find((p) => p.repo.id === r.id);
-          if (fresh.name !== r.name || fresh.archived) throw Error('状態が変わった。');
-          if (p.name !== r.name) await api.update(fresh, { name: p.name });
-        } else if (kind === 'readme' || kind === 'license') {
-          if (fresh.archived || !fresh.permissions?.push) throw Error('書き込み不可。');
-          const path = kind === 'readme' ? 'README.md' : 'LICENSE';
-          const content = form.get('file-content');
-          if (!content.trim() || new TextEncoder().encode(content).length > 65536)
-            throw Error('空でない64 KiB以下の内容を入力する。');
-          try {
-            await api.contents(fresh, path);
-            throw Error(path + ' は既に存在するため変更しない。');
-          } catch (e) {
-            if (e.status !== 404) throw e;
-          }
-          const encoded = btoa(
-            Array.from(new TextEncoder().encode(content), (b) => String.fromCharCode(b)).join(''),
-          );
-          await api.putFile(fresh, path, encoded, 'Add ' + path);
-        } else if (kind === 'restore') {
-          const saved = backup.repositories.find(
-            (s) => s.id === r.id && s.full_name === r.full_name,
-          );
-          if (!saved || fresh.archived) throw Error('復元対象なし、またはアーカイブ済み。');
-          const patch = restorePatch(fresh, saved);
-          const topics = Array.isArray(saved.topics) ? parseTopics(saved.topics.join(' ')) : null;
-          if (Object.keys(patch).length) await api.update(fresh, patch);
-          if (topics) {
-            const current = await api.topics(fresh);
-            if (JSON.stringify(current) !== JSON.stringify(topics))
-              await api.setTopics(fresh, topics);
-          }
-        } else if (kind === 'topics') {
-          if (fresh.archived) throw Error('アーカイブ済み。');
-          const current = await api.topics(fresh),
-            next = changeTopics(current, topics, form.get('topic-mode'));
-          if (JSON.stringify(current) !== JSON.stringify(next)) await api.setTopics(fresh, next);
-        } else if (kind === 'public' || kind === 'private') {
-          const patch = visibilityPatch(r, fresh, kind, kind.toUpperCase());
-          if (Object.keys(patch).length) await api.update(fresh, patch);
-        } else if (kind === 'star' || kind === 'unstar') await api.star(fresh, kind === 'star');
-        else if (kind === 'copy') {
-          const item = plan.find((p) => p.repo.id === r.id);
-          const branch = await api.branch(fresh, fresh.default_branch);
-          const copy = await snapshot(
-            fresh,
-            item.owner,
-            item.name,
-            branch.commit.sha,
-            form.has('skip-workflows'),
-            copyVisibility,
-          );
-          result(copy.full_name, true, '作成');
+    const job = beginJob(kind, eligible, recoveryFields(form), !!recovery);
+    const operate = async (r) => {
+      progress(r.full_name + ' の権限・状態を確認しています…');
+      const fresh = await verifyRepo(r, !['copy', 'star', 'unstar'].includes(kind));
+      progress(r.full_name + '：' + label + 'を実行しています…');
+      if (kind === 'delete') {
+        await checkDelete?.(fresh);
+        await api.remove(fresh);
+      } else if (kind === 'archive' || kind === 'unarchive') {
+        if (fresh.archived !== (kind === 'unarchive')) throw Error('状態が変わった。');
+        await api.update(fresh, { archived: kind === 'archive' });
+      } else if (kind === 'features') {
+        if (fresh.archived) throw Error('アーカイブ済み。');
+        const patch = featurePatch(fresh, readFeatures(form));
+        if (Object.keys(patch).length) await api.update(fresh, patch);
+      } else if (kind === 'rename') {
+        const p = plan.find((p) => p.repo.id === r.id);
+        if (fresh.name !== r.name || fresh.archived) throw Error('状態が変わった。');
+        if (p.name !== r.name) await api.update(fresh, { name: p.name });
+      } else if (kind === 'readme' || kind === 'license') {
+        if (fresh.archived || !fresh.permissions?.push) throw Error('書き込み不可。');
+        const path = kind === 'readme' ? 'README.md' : 'LICENSE';
+        const content = form.get('file-content');
+        if (!content.trim() || new TextEncoder().encode(content).length > 65536)
+          throw Error('空でない64 KiB以下の内容を入力する。');
+        try {
+          await api.contents(fresh, path);
+          throw Error(path + ' は既に存在するため変更しない。');
+        } catch (e) {
+          if (e.status !== 404) throw e;
         }
-      },
-      (r, ok, message) => {
-        done++;
-        if (ok) {
-          succeeded++;
-          selected.delete(r.id);
-        } else failed++;
-        result(r.full_name, ok, label + ': ' + message);
-        batchProgress(label, done, eligible.length, succeeded, failed);
-      },
-    );
+        const encoded = btoa(
+          Array.from(new TextEncoder().encode(content), (b) => String.fromCharCode(b)).join(''),
+        );
+        await api.putFile(fresh, path, encoded, 'Add ' + path);
+      } else if (kind === 'restore') {
+        const saved = backup.repositories.find((s) => s.id === r.id && s.full_name === r.full_name);
+        if (!saved || fresh.archived) throw Error('復元対象なし、またはアーカイブ済み。');
+        const patch = restorePatch(fresh, saved);
+        const topics = Array.isArray(saved.topics) ? parseTopics(saved.topics.join(' ')) : null;
+        if (Object.keys(patch).length) await api.update(fresh, patch);
+        if (topics) {
+          const current = await api.topics(fresh);
+          if (JSON.stringify(current) !== JSON.stringify(topics))
+            await api.setTopics(fresh, topics);
+        }
+      } else if (kind === 'topics') {
+        if (fresh.archived) throw Error('アーカイブ済み。');
+        const current = await api.topics(fresh),
+          next = changeTopics(current, topics, form.get('topic-mode'));
+        if (JSON.stringify(current) !== JSON.stringify(next)) await api.setTopics(fresh, next);
+      } else if (kind === 'public' || kind === 'private') {
+        const patch = visibilityPatch(r, fresh, kind, kind.toUpperCase());
+        if (Object.keys(patch).length) await api.update(fresh, patch);
+      } else if (kind === 'star' || kind === 'unstar') await api.star(fresh, kind === 'star');
+      else if (kind === 'copy') {
+        const item = plan.find((p) => p.repo.id === r.id);
+        const branch = await api.branch(fresh, fresh.default_branch);
+        const copy = await snapshot(
+          fresh,
+          item.owner,
+          item.name,
+          branch.commit.sha,
+          form.has('skip-workflows'),
+          copyVisibility,
+        );
+        result(copy.full_name, true, '作成');
+      }
+    };
+    for (const r of eligible) {
+      markJob(job, r, 'running');
+      let ok = true,
+        message = '完了',
+        state = 'done';
+      try {
+        await operate(r);
+      } catch (e) {
+        ok = false;
+        message = err(e);
+        state = e.status >= 400 && e.status < 500 ? 'failed' : 'unknown';
+      }
+      markJob(job, r, state, message);
+      done++;
+      if (ok) {
+        succeeded++;
+        selected.delete(r.id);
+      } else failed++;
+      result(r.full_name, state === 'unknown' ? 'unknown' : ok, label + ': ' + message);
+      batchProgress(label, done, eligible.length, succeeded, failed);
+      if (state === 'unknown') break;
+    }
     progress();
   });
   $('dialog-body').append(
@@ -346,6 +359,19 @@ export function bulk(kind, context) {
       make('p', '各リポジトリの既定ブランチを指定の公開範囲でコピー。履歴は含まない。', {
         className: 'muted',
       }),
+    );
+  }
+  if (recovery) {
+    for (const el of $('dialog-body').querySelectorAll('input, select, textarea')) {
+      if (el.type === 'file' || el.name === 'confirmation' || el.name.startsWith('confirm-'))
+        continue;
+      if (el.type === 'checkbox') el.checked = Object.hasOwn(recovery.fields, el.name);
+      else if (Object.hasOwn(recovery.fields, el.name)) el.value = recovery.fields[el.name];
+      el.dispatchEvent(new Event('input'));
+      el.dispatchEvent(new Event('change'));
+    }
+    $('dialog-body').prepend(
+      make('p', '未処理の対象のみ再開する。設定と対象を再確認すること。'),
     );
   }
 }

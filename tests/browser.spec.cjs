@@ -728,3 +728,35 @@ test('account transfer checks all owned repositories and requires explicit confi
   expect(sent).toEqual([{ new_owner: 'next' }, { new_owner: 'next' }]);
   expect(writes).toHaveLength(0);
 });
+
+test('additional permissions disappear when all required scopes are granted', async ({ page }) => {
+  await setup(page, { scopes: 'repo, delete_repo, workflow' });
+  await page.locator('#account-menu > summary').click();
+  await expect(page.locator('#permission-tools')).toBeHidden();
+});
+
+test('pressed buttons retain their rounded shape', async ({ page }) => {
+  await page.goto(base);
+  const button = page.locator('#oauth');
+  await expect(button).toBeEnabled();
+  const radius = await button.evaluate((el) => getComputedStyle(el).borderRadius);
+  await button.hover();
+  await page.mouse.down();
+  try {
+    expect(await button.evaluate((el) => getComputedStyle(el).borderRadius)).toBe(radius);
+  } finally {
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+  }
+});
+
+test('reload restores search and selection without sending mutations', async ({ page }) => {
+  const writes = await setup(page);
+  await page.locator('#search').fill('alpha');
+  await page.locator('#select-matches').click();
+  await page.reload();
+  await expect(page.locator('#bulk-action')).toBeEnabled();
+  await expect(page.locator('#search')).toHaveValue('alpha');
+  await expect(page.locator('#selected-count')).toContainText('1件選択中');
+  expect(writes).toHaveLength(0);
+});
