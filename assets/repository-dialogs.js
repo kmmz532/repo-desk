@@ -9,7 +9,8 @@ import {
   batchProgress,
   copyVisibilityFields,
   readCopyVisibility,
-} from './ui.js?v=20261216-15';
+  helpChip,
+} from './ui.js?v=20261216-16';
 import {
   repoPath,
   validBranch,
@@ -18,8 +19,9 @@ import {
   featurePatch,
   branchMerged,
   gitCopyCommands,
-} from './github.js?v=20261216-15';
-import { visibilityPatch } from './operations.js?v=20261216-15';
+} from './github.js?v=20261216-16';
+import { visibilityPatch } from './operations.js?v=20261216-16';
+import { copyHistory } from './history.js?v=20261216-16';
 export function repositoryDialogs(context) {
   const { api, user, open, ownerInput, assertNames, verifyRepo, snapshot, result } = context;
   function createRepo() {
@@ -345,6 +347,26 @@ export function repositoryDialogs(context) {
       } else if (mode === 'template') {
         const copy = await api.template(r, owner, name, readCopyVisibility(form));
         result(copy.full_name, true, 'テンプレートから作成');
+      } else if (mode === 'history-api') {
+        const visibility = readCopyVisibility(form);
+        const branchName = form.get('branch');
+        const selected = branches.find((b) => b.name === branchName);
+        if (branchName !== '' && !selected) throw Error('コピー元ブランチを選択する。');
+        if (pinnedSha && selected?.name === prefer && selected.commit.sha !== pinnedSha)
+          throw Error('コピー元ブランチが更新された。');
+        const heads = selected
+          ? [{ name: 'main', sha: selected.commit.sha }]
+          : branches.map((b) => ({ name: b.name, sha: b.commit.sha }));
+        const copied = await copyHistory(
+          api, user, fresh, owner, name, heads,
+          selected ? 'main' : fresh.default_branch, !selected, visibility,
+          { progress, batch: batchProgress },
+        );
+        result(
+          copied.repo.full_name, true,
+          copied.commits + 'コミットを再構築（SHA一致 ' + copied.unchanged + '件）' +
+          (copied.actionsDisabled ? '。Actionsは停止中。設定から有効化すること。' : ''),
+        );
       } else if (mode === 'history') {
         const visibility = readCopyVisibility(form);
         const branchName = form.get('branch');
@@ -402,6 +424,7 @@ export function repositoryDialogs(context) {
     ).required = true;
     const mode = choice('複製方式', 'mode', [
       ['snapshot', '独立コピー（ファイルのみ）'],
+      ['history-api', '履歴付き独立コピー（ブラウザ・REST API）'],
       ['history', '履歴付き独立コピー（Gitコマンド）'],
       ...(r.is_template ? [['template', 'テンプレートから新規作成']] : []),
       ['fork', 'Fork（GitHubのフォーク規則に従う）'],
@@ -414,20 +437,24 @@ export function repositoryDialogs(context) {
         'skip-workflows',
         true,
       );
-    const note = make(
-      'p',
-      '独立コピーは選択したコミットのファイルをコピーする。履歴・Issue・PR・設定は対象外。500ファイル/10 MiBまで。LFS・サブモジュールは対象外。失敗時は作成先を自動削除しない。',
-      { className: 'muted' },
+    const note = helpChip(
+      '独立コピーの詳細',
+      '選択したコミットのファイルのみ。500ファイル/10 MiBまで。LFS・サブモジュール・Issue・PR・設定は対象外。',
     );
-    const historyNote = make(
-      'p',
-      '空のリポジトリ作成とGitコマンド生成を行う。選択ブランチの到達可能な全コミットが対象。過去の別製品の履歴も含まれ得る。転送は端末で実行する。',
-      { className: 'muted' },
+    const historyNote = helpChip(
+      'Gitコマンド方式の詳細',
+      '選択ブランチの全祖先、または全ブランチ・タグを転送する。空の宛先を作成してから端末でGitコマンドを実行する。',
     );
-    $('dialog-body').append(note, historyNote);
+    const apiNote = helpChip(
+      'REST API履歴コピーの詳細',
+      '作者・コミッター・日時・マージ構造を再構築する。500コミット、Tree/Blob各2000件、50 MiB、参照100件まで。LFS・サブモジュールは対象外。中断再開は未対応。',
+    );
+    const warning = make('p', '', { className: 'copy-warning' });
+    $('dialog-body').append(note, historyNote, apiNote, warning);
     function update() {
       const snapshotMode = mode.value === 'snapshot';
-      const historyMode = mode.value === 'history';
+      const apiMode = mode.value === 'history-api';
+      const historyMode = mode.value === 'history' || apiMode;
       const all = branch.querySelector('option[value=""]');
       if (historyMode && !all) branch.append(new Option('全ブランチ・タグ', ''));
       if (!historyMode && all) {
@@ -438,7 +465,15 @@ export function repositoryDialogs(context) {
       skip.disabled = skip.parentElement.hidden = !snapshotMode;
       $('submit').disabled = (snapshotMode || historyMode) && !branches.length;
       note.hidden = !snapshotMode;
-      historyNote.hidden = !historyMode;
+      historyNote.hidden = mode.value !== 'history';
+      apiNote.hidden = !apiMode;
+      warning.hidden = !snapshotMode && !historyMode;
+      warning.textContent = apiMode
+        ? 'SHA・署名は変わり得る。過去の履歴も公開対象。Actionsを含む場合は権限が必要で、宛先では停止する。失敗時はPrivateの宛先が残る。処理中はタブを閉じないこと。'
+        : mode.value === 'history'
+          ? '過去の履歴も公開対象。端末でコマンドを実行するまで転送は完了しない。'
+          : '履歴は含まれない。失敗時は作成先を自動削除しない。';
+      for (const help of [note, historyNote, apiNote]) if (help.hidden) help.open = false;
       copyVisibility.update(mode.value !== 'fork');
     }
     mode.onchange = update;

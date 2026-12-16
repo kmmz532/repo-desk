@@ -1,4 +1,4 @@
-import { repoPath } from './github.js?v=20261216-15';
+import { repoPath } from './github.js?v=20261216-16';
 export async function snapshot(
   api,
   user,
@@ -39,9 +39,7 @@ export async function snapshot(
   });
   try {
     const target = repoPath(copy);
-    const head = await api.get(
-      target + '/git/ref/heads/' + encodeURIComponent(copy.default_branch),
-    );
+    const head = await api.get(target + '/git/ref/heads/' + encodeURIComponent(copy.default_branch));
     const entries = [];
     const uploaded = new Map();
     // Upload each fetched blob immediately; keep only the resulting tree entries.

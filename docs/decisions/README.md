@@ -25,3 +25,9 @@
 ## 製品名と開発リポジトリ
 
 現行製品の公開名は RepoDesk（仮称）。開発リポジトリと製品の区別は[開発原則](../principles.md#プロダクト転換)に従う。既存のOAuthコールバック・PWA ID・保存キーは互換性維持のため変更しない。名称の商標・既存サービスとの重複は未調査。
+
+## REST APIによる履歴再構築
+
+Git Database APIでBlob/Tree/Commit/Tag/Refを再構築する。Git通信・追加サーバーを必要としないが、コミットや署名の同一性は保証しない。親順序を維持し、Blob/TreeはSHAを照合、再構築後の参照を検証する。空リポジトリではref作成不可のため、新規Privateの初期化コミットを一時refで保持し検証後に除去する。書き込みは逐次で1秒以上間隔を取る。既存宛先の上書きは不可。完全SHA保持が必要な場合は既存Gitコマンド方式を選択する。根拠: [Git refs](https://docs.github.com/en/rest/git/refs)、[Git commits](https://docs.github.com/en/rest/git/commits)、[API best practices](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api)。
+
+補足説明はネイティブdetailsのヘルプチップを再利用。重要警告は常時表示。CSSの短いtransition/animationでMaterialの開閉表現を実装し、動きの抑制設定を尊重する。開閉の状態管理をアニメーション用JSに依存させない。

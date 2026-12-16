@@ -31,6 +31,7 @@ jobs:
           node --check workers/auth/worker.js
           node --check assets/ui.js
           node --check assets/operations.js
+          node --check assets/history.js
           node --check assets/bulk.js
           node --check assets/repository-list.js
           node --check assets/session.js

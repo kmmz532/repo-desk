@@ -594,3 +594,22 @@ test('list refresh shows indeterminate progress while waiting for the API', asyn
   await expect(page.locator('#sync-progress')).toBeHidden();
   await expect(page.locator('#create')).toBeEnabled();
 });
+
+test('history help is touch accessible and warnings remain visible', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await setup(page);
+  await page.locator('#search').fill('alpha');
+  await page.locator('.repo-menu summary').click();
+  await page.getByRole('button', { name: '複製', exact: true }).click();
+  await page.locator('[name=mode]').selectOption('history-api');
+  const help = page.locator('.help-chip:not([hidden])');
+  await expect(help).toHaveCount(1);
+  await expect(help.locator('p')).toBeHidden();
+  await expect(page.locator('.copy-warning')).toContainText('SHA・署名は変わり得る');
+  await help.locator('summary').click();
+  await expect(help.locator('p')).toBeVisible();
+  await expect(help.locator('p')).toContainText('500コミット');
+  await help.locator('summary').press('Escape');
+  await expect(help.locator('p')).toBeHidden();
+  await expect(page.locator('#dialog')).toBeVisible();
+});

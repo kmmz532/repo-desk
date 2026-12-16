@@ -1,5 +1,5 @@
-@import url('./vendor/beercss/button.css?v=20261216-15') layer(material);
-@import url('./vendor/beercss/chip.css?v=20261216-15') layer(material);
+@import url('./vendor/beercss/button.css?v=20261216-16') layer(material);
+@import url('./vendor/beercss/chip.css?v=20261216-16') layer(material);
 * {
   box-sizing: border-box;
 }
@@ -771,4 +771,100 @@ progress {
 }
 #operation-summary:empty {
   display: none;
+}
+
+/* Native disclosures and dialogs use brief, non-blocking Material motion. */
+.help-chip {
+  justify-self: start;
+  max-width: 100%;
+}
+.help-chip > summary {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--primary);
+  background: var(--secondary-container);
+  list-style: none;
+}
+.help-chip > summary::-webkit-details-marker {
+  display: none;
+}
+.help-chip > summary > span {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-weight: 650;
+}
+.help-content {
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--secondary-container);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.copy-warning {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+    transition: opacity 160ms ease, transform 160ms ease, display 160ms allow-discrete,
+      overlay 160ms allow-discrete;
+  }
+  dialog[open] {
+    opacity: 1;
+    transform: none;
+  }
+  dialog::backdrop {
+    background: #0000;
+    transition: background 160ms ease, display 160ms allow-discrete, overlay 160ms allow-discrete;
+  }
+  dialog[open]::backdrop {
+    background: #0008;
+  }
+  @starting-style {
+    dialog[open] {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+    dialog[open]::backdrop {
+      background: #0000;
+    }
+  }
+  details[open] > :is(.account-menu-items, .repo-menu-items, .help-content) {
+    animation: surface-in 140ms ease-out both;
+  }
+  @keyframes surface-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @supports selector(details::details-content) {
+    :is(.account-menu, .repo-menu, .help-chip)::details-content {
+      opacity: 0;
+      transition: opacity 140ms ease, content-visibility 140ms allow-discrete;
+    }
+    :is(.account-menu, .repo-menu, .help-chip)[open]::details-content {
+      opacity: 1;
+    }
+  }
+  button,
+  .chip,
+  summary.icon-button {
+    transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+  }
 }

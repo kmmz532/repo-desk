@@ -1,6 +1,6 @@
-import { initPwa } from './assets/pwa.js?v=20261216-15';
-import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-15';
-import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-15';
+import { initPwa } from './assets/pwa.js?v=20261216-16';
+import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-16';
+import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-16';
 import {
   loadSession,
   saveSession,
@@ -15,8 +15,8 @@ import {
   listSessions,
   activateSession,
   deactivateSession,
-} from './assets/session.js?v=20261216-15';
-import { bulk as runBulk } from './assets/bulk.js?v=20261216-15';
+} from './assets/session.js?v=20261216-16';
+import { bulk as runBulk } from './assets/bulk.js?v=20261216-16';
 import {
   $,
   make,
@@ -26,16 +26,16 @@ import {
   progress,
   resetProgress,
   checkbox,
-} from './assets/ui.js?v=20261216-15';
-import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-15';
-import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-15';
+} from './assets/ui.js?v=20261216-16';
+import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-16';
+import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-16';
 import {
   configured,
   shared,
   initAuth,
   startOAuth,
   finishOAuth,
-} from './assets/auth.js?v=20261216-15';
+} from './assets/auth.js?v=20261216-16';
 let api,
   user,
   cacheId = null,

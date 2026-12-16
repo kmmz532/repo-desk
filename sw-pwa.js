@@ -1,27 +1,28 @@
 // Cache only public application assets for this release.
 const prefix = 'low-latte:pwa:' + self.registration.scope + ':';
-const cacheName = prefix + '20261216-15';
+const cacheName = prefix + '20261216-16';
 const shell = [
   './index.html',
-  './manifest.webmanifest?v=20261216-15',
-  './assets/icon.svg?v=20261216-15',
-  './assets/icon-192.png?v=20261216-15',
-  './assets/icon-512.png?v=20261216-15',
-  './assets/vendor/material-icons/sprite.svg?v=20261216-15',
-  './assets/vendor/beercss/button.css?v=20261216-15',
-  './assets/vendor/beercss/chip.css?v=20261216-15',
-  './app.js?v=20261216-15',
-  './config.js?v=20261216-15',
-  './assets/style.css?v=20261216-15',
-  './assets/auth.js?v=20261216-15',
-  './assets/bulk.js?v=20261216-15',
-  './assets/github.js?v=20261216-15',
-  './assets/operations.js?v=20261216-15',
-  './assets/repository-dialogs.js?v=20261216-15',
-  './assets/repository-list.js?v=20261216-15',
-  './assets/session.js?v=20261216-15',
-  './assets/ui.js?v=20261216-15',
-  './assets/pwa.js?v=20261216-15',
+  './manifest.webmanifest?v=20261216-16',
+  './assets/icon.svg?v=20261216-16',
+  './assets/icon-192.png?v=20261216-16',
+  './assets/icon-512.png?v=20261216-16',
+  './assets/vendor/material-icons/sprite.svg?v=20261216-16',
+  './assets/vendor/beercss/button.css?v=20261216-16',
+  './assets/vendor/beercss/chip.css?v=20261216-16',
+  './app.js?v=20261216-16',
+  './config.js?v=20261216-16',
+  './assets/style.css?v=20261216-16',
+  './assets/auth.js?v=20261216-16',
+  './assets/bulk.js?v=20261216-16',
+  './assets/github.js?v=20261216-16',
+  './assets/operations.js?v=20261216-16',
+  './assets/history.js?v=20261216-16',
+  './assets/repository-dialogs.js?v=20261216-16',
+  './assets/repository-list.js?v=20261216-16',
+  './assets/session.js?v=20261216-16',
+  './assets/ui.js?v=20261216-16',
+  './assets/pwa.js?v=20261216-16',
 ];
 const root = new URL(self.registration.scope);
 const allowed = new Set(shell.map((path) => new URL(path, root).href));

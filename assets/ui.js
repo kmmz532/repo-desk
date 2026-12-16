@@ -100,3 +100,19 @@ export function readCopyVisibility(form) {
     throw Error('公開する内容を確認する。');
   return visibility;
 }
+
+export function helpChip(label, message) {
+  const details = make('details', undefined, { className: 'help-chip' });
+  const summary = make('summary', undefined, { title: label });
+  summary.setAttribute('aria-label', label);
+  summary.append(make('span', '?', { ariaHidden: 'true' }));
+  details.append(summary, make('p', message, { className: 'help-content' }));
+  details.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && details.open) {
+      event.stopPropagation();
+      details.open = false;
+      summary.focus();
+    }
+  });
+  return details;
+}

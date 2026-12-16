@@ -1,0 +1,27 @@
+name: Format current source
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npm run format
+      - name: Emit formatted source
+        run: |
+          node --input-type=module <<'JS'
+          import {execFileSync} from 'node:child_process';
+          import {readFileSync} from 'node:fs';
+          const paths=execFileSync('git',['diff','--name-only','-z'],{encoding:'utf8'}).split('\0').filter(Boolean);
+          for(const path of paths){
+            console.log('FORMAT_RESULT '+JSON.stringify({path,content:readFileSync(path).toString('base64')}));
+          }
+          JS
+      - run: npm test
