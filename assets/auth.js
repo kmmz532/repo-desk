@@ -1,4 +1,4 @@
-import { oauth, sharedOAuth } from '../config.js?v=20261216-31';
+import { oauth, sharedOAuth } from '../config.js?v=20261216-32';
 const relayUrl = sharedOAuth.relayUrl;
 const key = 'low-latte-oauth-v1';
 const base64url = (bytes) =>

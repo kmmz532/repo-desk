@@ -1,4 +1,4 @@
-import { checkSha, identity } from './history-plan.js?v=20261216-31';
+import { checkSha, identity } from './history-plan.js?v=20261216-32';
 
 export async function transferHistoryObjects({
   plan,
@@ -23,7 +23,7 @@ export async function transferHistoryObjects({
     if (treeMap.has(sha)) return treeMap.get(sha);
     const entries = [];
     for (const entry of plan.trees.get(sha)) {
-    checkCancelled();
+      checkCancelled();
       if (entry.type === 'tree') await saveTree(entry.sha);
       else if (!uploaded.has(entry.sha)) {
         progress('ファイル取得・保存中: ' + entry.path, blobDone, plan.blobs.size);

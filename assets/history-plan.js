@@ -1,4 +1,4 @@
-import { repoPath, validBranch } from './github.js?v=20261216-31';
+import { repoPath, validBranch } from './github.js?v=20261216-32';
 
 const limits = { commits: 500, trees: 2000, blobs: 2000, bytes: 50 * 1024 * 1024, refs: 100 };
 const shaPattern = /^[a-f0-9]{40}$/i;
