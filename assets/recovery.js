@@ -28,8 +28,7 @@ export function recoveryStore(storage, key) {
       const byId = new Map(items.map((item) => [item.repo.id, item]));
       for (const repo of repos) {
         const existing = byId.get(repo.id);
-        if (existing && existing.state !== 'pending')
-          throw Error('処理済みの対象は再実行しない。');
+        if (existing && existing.state !== 'pending') throw Error('処理済みの対象は再実行しない。');
         if (resume && !existing) throw Error('再開対象が不正。');
         if (!existing) {
           items.push({

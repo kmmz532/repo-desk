@@ -1,4 +1,4 @@
-import { $, make } from './ui.js?v=20261216-25';
+import { $, make } from './ui.js?v=20261216-26';
 let lastOverview;
 export function renderOverview(repos) {
   if (lastOverview === repos && $('stats').childElementCount) return;
@@ -86,7 +86,8 @@ export function renderRepositories(
     select.append(check);
     const info = make('div', undefined, { className: 'repo-info' });
     const heading = make('div', undefined, { className: 'repo-heading' });
-    const name = owner && r.owner.login.toLowerCase() === owner.toLowerCase() ? r.name : r.full_name;
+    const name =
+      owner && r.owner.login.toLowerCase() === owner.toLowerCase() ? r.name : r.full_name;
     heading.append(
       make('a', name, {
         href: 'https://github.com/' + r.full_name.split('/').map(encodeURIComponent).join('/'),
@@ -143,7 +144,7 @@ export function renderRepositories(
     svg.setAttribute('class', 'material-icon');
     svg.setAttribute('aria-hidden', 'true');
     const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-    use.setAttribute('href', './assets/vendor/material-icons/sprite.svg?v=20261216-25#more_vert');
+    use.setAttribute('href', './assets/vendor/material-icons/sprite.svg?v=20261216-26#more_vert');
     svg.append(use);
     summary.append(svg);
     const items = make('div', undefined, { className: 'repo-menu-items' });

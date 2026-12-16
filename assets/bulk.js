@@ -9,7 +9,7 @@ import {
   checkbox,
   copyVisibilityFields,
   readCopyVisibility,
-} from './ui.js?v=20261216-25';
+} from './ui.js?v=20261216-26';
 import {
   parseTopics,
   changeTopics,
@@ -17,9 +17,9 @@ import {
   featurePatch,
   renamePlan,
   restorePatch,
-} from './github.js?v=20261216-25';
-import { recoveryFields } from './recovery.js?v=20261216-25';
-import { visibilityPatch } from './operations.js?v=20261216-25';
+} from './github.js?v=20261216-26';
+import { recoveryFields } from './recovery.js?v=20261216-26';
+import { visibilityPatch } from './operations.js?v=20261216-26';
 export function bulk(kind, context) {
   const {
     api,
@@ -363,14 +363,13 @@ export function bulk(kind, context) {
   }
   if (recovery) {
     for (const el of $('dialog-body').querySelectorAll('input, select, textarea')) {
-      if (el.type === 'file' || el.name === 'confirmation' || el.name.startsWith('confirm-')) continue;
+      if (el.type === 'file' || el.name === 'confirmation' || el.name.startsWith('confirm-'))
+        continue;
       if (el.type === 'checkbox') el.checked = Object.hasOwn(recovery.fields, el.name);
       else if (Object.hasOwn(recovery.fields, el.name)) el.value = recovery.fields[el.name];
       el.dispatchEvent(new Event('input'));
       el.dispatchEvent(new Event('change'));
     }
-    $('dialog-body').prepend(
-      make('p', '未処理の対象のみ再開する。設定と対象を再確認すること。'),
-    );
+    $('dialog-body').prepend(make('p', '未処理の対象のみ再開する。設定と対象を再確認すること。'));
   }
 }

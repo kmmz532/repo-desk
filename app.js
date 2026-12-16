@@ -1,6 +1,6 @@
-import { initPwa } from './assets/pwa.js?v=20261216-25';
-import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-25';
-import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-25';
+import { initPwa } from './assets/pwa.js?v=20261216-26';
+import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-26';
+import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-26';
 import {
   loadSession,
   saveSession,
@@ -15,10 +15,10 @@ import {
   listSessions,
   activateSession,
   deactivateSession,
-} from './assets/session.js?v=20261216-25';
-import { inspectFork, scanForks } from './assets/forks.js?v=20261216-25';
-import { transferDialog } from './assets/transfer.js?v=20261216-25';
-import { bulk as runBulk } from './assets/bulk.js?v=20261216-25';
+} from './assets/session.js?v=20261216-26';
+import { inspectFork, scanForks } from './assets/forks.js?v=20261216-26';
+import { transferDialog } from './assets/transfer.js?v=20261216-26';
+import { bulk as runBulk } from './assets/bulk.js?v=20261216-26';
 import {
   $,
   make,
@@ -29,17 +29,17 @@ import {
   progress,
   resetProgress,
   checkbox,
-} from './assets/ui.js?v=20261216-25';
-import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-25';
-import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-25';
+} from './assets/ui.js?v=20261216-26';
+import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-26';
+import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-26';
 import {
   configured,
   shared,
   initAuth,
   startOAuth,
   finishOAuth,
-} from './assets/auth.js?v=20261216-25';
-import { recoveryStore, recoverableTargets } from './assets/recovery.js?v=20261216-25';
+} from './assets/auth.js?v=20261216-26';
+import { recoveryStore, recoverableTargets } from './assets/recovery.js?v=20261216-26';
 let api,
   user,
   cacheId = null,

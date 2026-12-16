@@ -1,4 +1,4 @@
-import { closeHelp } from './help.js?v=20261216-25';
+import { closeHelp } from './help.js?v=20261216-26';
 import {
   $,
   make,
@@ -11,7 +11,7 @@ import {
   copyVisibilityFields,
   readCopyVisibility,
   helpChip,
-} from './ui.js?v=20261216-25';
+} from './ui.js?v=20261216-26';
 import {
   repoPath,
   validBranch,
@@ -20,9 +20,9 @@ import {
   featurePatch,
   branchMerged,
   gitCopyCommands,
-} from './github.js?v=20261216-25';
-import { visibilityPatch } from './operations.js?v=20261216-25';
-import { copyHistory } from './history.js?v=20261216-25';
+} from './github.js?v=20261216-26';
+import { visibilityPatch } from './operations.js?v=20261216-26';
+import { copyHistory } from './history.js?v=20261216-26';
 export function repositoryDialogs(context) {
   const { api, user, open, ownerInput, assertNames, verifyRepo, snapshot, result } = context;
   function createRepo() {
@@ -358,18 +358,36 @@ export function repositoryDialogs(context) {
         const heads = selected
           ? [{ name: 'main', sha: selected.commit.sha }]
           : branches.map((b) => ({ name: b.name, sha: b.commit.sha }));
-        const copied = await copyHistory(
-          api,
-          user,
-          fresh,
-          owner,
-          name,
-          heads,
-          selected ? 'main' : fresh.default_branch,
-          !selected,
-          visibility,
-          { progress, batch: batchProgress },
-        );
+        const controller = new AbortController();
+        const cancel = make('button', '履歴調査を中止', { type: 'button' });
+        cancel.onclick = () => {
+          controller.abort(Error('履歴調査を中止した。コピー先は作成していない。'));
+          cancel.disabled = true;
+          progress('調査を中止しています…');
+        };
+        $('dialog-body').prepend(cancel);
+        let copied;
+        try {
+          copied = await copyHistory(
+            api,
+            user,
+            fresh,
+            owner,
+            name,
+            heads,
+            selected ? 'main' : fresh.default_branch,
+            !selected,
+            visibility,
+            {
+              progress,
+              batch: batchProgress,
+              signal: controller.signal,
+              onPrepared: () => cancel.remove(),
+            },
+          );
+        } finally {
+          cancel.remove();
+        }
         result(
           copied.repo.full_name,
           true,
@@ -459,7 +477,7 @@ export function repositoryDialogs(context) {
     );
     const apiNote = helpChip(
       'REST API履歴コピーの詳細',
-      '作者・コミッター・日時・マージ構造を再構築する。500コミット、Tree/Blob各2000件、50 MiB、参照100件まで。LFS・サブモジュールは対象外。中断再開は未対応。',
+      '作者・コミッター・日時・マージ構造を再構築する。500コミット、Tree/Blob各2000件、50 MiB、参照100件まで。LFS・サブモジュールは対象外。調査中は中止可能。宛先作成後の中断再開は未対応。',
     );
     const warning = make('p', '', { className: 'copy-warning' });
     $('dialog-body').append(note, historyNote, apiNote, warning);

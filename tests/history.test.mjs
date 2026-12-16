@@ -214,3 +214,37 @@ test('mismatched blob SHA aborts without publishing', async () => {
   assert.equal(f.destination.visibility, 'private');
   assert.equal(f.saved.size, 0);
 });
+
+test('preflight reports tree progress after commit discovery and visits shared trees once', async () => {
+  const f = fixture();
+  const messages = [];
+  const paths = [];
+  const get = f.api.get.bind(f.api);
+  f.api.get = async (path) => {
+    paths.push(path);
+    return get(path);
+  };
+  const plan = await planHistory(f.api, source, heads, true, (message) => messages.push(message));
+  assert.equal(plan.commits.size, 4);
+  assert.equal(plan.trees.size, 3);
+  assert.equal(paths.filter((path) => path.includes('/git/trees/')).length, 3);
+  assert.ok(messages.some((message) => message.includes('コミットを調査中')));
+  assert.ok(messages.some((message) => message.includes('Treeを調査中… 3 / 3件')));
+  assert.equal(f.created(), false);
+});
+
+test('cancelled history preflight never creates a destination', async () => {
+  const f = fixture();
+  const controller = new AbortController();
+  await assert.rejects(
+    () =>
+      copyHistory(f.api, { login: 'a' }, source, 'a', 'copy', heads, 'main', true, 'private', {
+        signal: controller.signal,
+        progress: (message) => {
+          if (message.startsWith('Treeを調査中')) controller.abort(Error('cancelled'));
+        },
+      }),
+    /cancelled/,
+  );
+  assert.equal(f.created(), false);
+});
