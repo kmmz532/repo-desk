@@ -606,7 +606,7 @@ test('list refresh shows indeterminate progress while waiting for the API', asyn
   await expect(page.locator('#create')).toBeEnabled();
 });
 
-test('history help is touch accessible and warnings remain visible', async ({ page }) => {
+test('history help supports hover and keyboard without hiding warnings', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await setup(page);
   await page.locator('#search').fill('alpha');
@@ -617,10 +617,23 @@ test('history help is touch accessible and warnings remain visible', async ({ pa
   await expect(help).toHaveCount(1);
   await expect(help.locator('p')).toBeHidden();
   await expect(page.locator('.copy-warning')).toContainText('SHA・署名は変わり得る');
-  await help.locator('summary').click();
+  const trigger = help.locator('button');
+  await trigger.hover();
   await expect(help.locator('p')).toBeVisible();
   await expect(help.locator('p')).toContainText('500コミット');
-  await help.locator('summary').press('Escape');
+  const chip = await trigger.boundingBox();
+  const tooltip = await help.locator('p').boundingBox();
+  const viewportWidth = await page.evaluate(() => document.documentElement.clientWidth);
+  const expectedLeft = Math.max(
+    8,
+    Math.min(chip.x + chip.width / 2 - tooltip.width / 2, viewportWidth - tooltip.width - 8),
+  );
+  expect(Math.abs(tooltip.x - expectedLeft)).toBeLessThan(2);
+  await page.locator('.copy-warning').hover();
+  await expect(help.locator('p')).toBeHidden();
+  await trigger.click();
+  await expect(help.locator('p')).toBeVisible();
+  await trigger.press('Escape');
   await expect(help.locator('p')).toBeHidden();
   await expect(page.locator('#dialog')).toBeVisible();
 });

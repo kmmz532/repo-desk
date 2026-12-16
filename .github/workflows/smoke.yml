@@ -37,6 +37,7 @@ jobs:
           node --check assets/github.js
           node --check workers/auth/worker.js
           node --check assets/ui.js
+          node --check assets/help.js
           node --check assets/operations.js
           node --check assets/history.js
           node --check assets/forks.js

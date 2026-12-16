@@ -1,3 +1,4 @@
+import { closeHelp } from './help.js?v=20261216-25';
 import {
   $,
   make,
@@ -10,7 +11,7 @@ import {
   copyVisibilityFields,
   readCopyVisibility,
   helpChip,
-} from './ui.js?v=20261216-24';
+} from './ui.js?v=20261216-25';
 import {
   repoPath,
   validBranch,
@@ -19,9 +20,9 @@ import {
   featurePatch,
   branchMerged,
   gitCopyCommands,
-} from './github.js?v=20261216-24';
-import { visibilityPatch } from './operations.js?v=20261216-24';
-import { copyHistory } from './history.js?v=20261216-24';
+} from './github.js?v=20261216-25';
+import { visibilityPatch } from './operations.js?v=20261216-25';
+import { copyHistory } from './history.js?v=20261216-25';
 export function repositoryDialogs(context) {
   const { api, user, open, ownerInput, assertNames, verifyRepo, snapshot, result } = context;
   function createRepo() {
@@ -484,7 +485,8 @@ export function repositoryDialogs(context) {
         : mode.value === 'history'
           ? '過去の履歴も公開対象。端末でコマンドを実行するまで転送は完了しない。'
           : '履歴は含まれない。失敗時は作成先を自動削除しない。';
-      for (const help of [note, historyNote, apiNote]) if (help.hidden) help.open = false;
+      for (const help of [note, historyNote, apiNote])
+        if (help.hidden) closeHelp(help.querySelector('button'));
       copyVisibility.update(mode.value !== 'fork');
     }
     mode.onchange = update;

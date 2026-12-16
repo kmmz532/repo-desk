@@ -1,5 +1,5 @@
-@import url('./vendor/beercss/button.css?v=20261216-24') layer(material);
-@import url('./vendor/beercss/chip.css?v=20261216-24') layer(material);
+@import url('./vendor/beercss/button.css?v=20261216-25') layer(material);
+@import url('./vendor/beercss/chip.css?v=20261216-25') layer(material);
 * {
   box-sizing: border-box;
 }
@@ -775,23 +775,22 @@ progress {
 
 /* Native disclosures and dialogs use brief, non-blocking Material motion. */
 .help-chip {
+  display: inline-flex;
   justify-self: start;
   max-width: 100%;
 }
-.help-chip > summary {
+.help-chip > .help-trigger {
   display: inline-grid;
   place-items: center;
   width: 44px;
   height: 44px;
+  min-width: 44px;
+  padding: 0;
   border-radius: 50%;
   color: var(--primary);
   background: var(--secondary-container);
-  list-style: none;
 }
-.help-chip > summary::-webkit-details-marker {
-  display: none;
-}
-.help-chip > summary > span {
+.help-chip > .help-trigger > span {
   display: grid;
   place-items: center;
   width: 20px;
@@ -800,13 +799,38 @@ progress {
   border-radius: 50%;
   font-weight: 650;
 }
-.help-content {
-  margin: 6px 0 0;
+.help-tooltip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow: auto;
   padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--secondary-container);
-  color: var(--ink);
+  border: 0;
+  border-radius: 8px;
+  background: light-dark(#303039, #e5e2ea);
+  color: light-dark(#fff, #24242b);
+  box-shadow: 0 4px 16px #0003;
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: left;
+  white-space: normal;
   overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .help-tooltip:popover-open {
+    animation: help-in 120ms ease-out;
+  }
+  @keyframes help-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
 }
 .copy-warning {
   font-size: 13px;
@@ -846,7 +870,7 @@ progress {
       background: #0000;
     }
   }
-  details[open] > :is(.account-menu-items, .repo-menu-items, .help-content) {
+  details[open] > :is(.account-menu-items, .repo-menu-items) {
     animation: surface-in 140ms ease-out both;
   }
   @keyframes surface-in {
@@ -860,13 +884,13 @@ progress {
     }
   }
   @supports selector(details::details-content) {
-    :is(.account-menu, .repo-menu, .help-chip)::details-content {
+    :is(.account-menu, .repo-menu)::details-content {
       opacity: 0;
       transition:
         opacity 140ms ease,
         content-visibility 140ms allow-discrete;
     }
-    :is(.account-menu, .repo-menu, .help-chip)[open]::details-content {
+    :is(.account-menu, .repo-menu)[open]::details-content {
       opacity: 1;
     }
   }

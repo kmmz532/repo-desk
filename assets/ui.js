@@ -1,3 +1,5 @@
+import { bindHelp } from './help.js?v=20261216-25';
+
 export const $ = (id) => document.getElementById(id);
 export const make = (tag, text, props = {}) => {
   const el = document.createElement(tag);
@@ -101,19 +103,14 @@ export function readCopyVisibility(form) {
   return visibility;
 }
 
+let helpId = 0;
 export function helpChip(label, message) {
-  const details = make('details', undefined, { className: 'help-chip' });
-  const summary = make('summary', undefined, { title: label });
-  summary.setAttribute('aria-label', label);
-  summary.append(make('span', '?', { ariaHidden: 'true' }));
-  details.append(summary, make('p', message, { className: 'help-content' }));
-  details.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && details.open) {
-      event.preventDefault();
-      event.stopPropagation();
-      details.open = false;
-      summary.focus();
-    }
-  });
-  return details;
+  const wrapper = make('span', undefined, { className: 'help-chip' });
+  const button = make('button', undefined, { type: 'button', className: 'help-trigger' });
+  button.setAttribute('aria-label', label);
+  button.append(make('span', '?', { ariaHidden: 'true' }));
+  const tip = make('p', message, { className: 'help-tooltip', id: 'help-' + ++helpId });
+  bindHelp(button, tip);
+  wrapper.append(button, tip);
+  return wrapper;
 }
