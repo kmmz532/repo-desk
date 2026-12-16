@@ -1,0 +1,9 @@
+docs/
+README.md
+AGENTS.md
+CLAUDE.md
+node_modules/
+package-lock.json
+test-results/
+playwright-report/
+assets/vendor/

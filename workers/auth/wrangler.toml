@@ -1,0 +1,5 @@
+name = "low-latte-auth"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+[vars]
+APP_URL = "https://example.github.io/low-latte/"

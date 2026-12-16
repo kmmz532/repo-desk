@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://avatars.githubusercontent.com; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#faf9ff" media="(prefers-color-scheme: light)" />
+    <link rel="manifest" href="./manifest.webmanifest?v=20261216-14" />
+    <link rel="icon" href="./assets/icon.svg?v=20261216-14" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./assets/icon-192.png?v=20261216-14" />
+    <title>RepoDesk — GitHub Repository Manager</title>
+    <link rel="stylesheet" href="./assets/style.css?v=20261216-14" />
+    <script type="module" src="./app.js?v=20261216-14"></script>
+  </head>
+  <body>
+    <header class="app-bar">
+      <div class="brand"><strong>RepoDesk</strong></div>
+      <div class="app-bar-actions">
+        <span id="active-account-label" hidden></span>
+        <button id="refresh" class="icon-button" aria-label="一覧を更新" title="一覧を更新" hidden>
+          <svg class="material-icon" aria-hidden="true">
+            <use href="./assets/vendor/material-icons/sprite.svg?v=20261216-14#refresh"></use>
+          </svg>
+        </button>
+        <details id="account-menu" class="account-menu">
+          <summary
+            class="icon-button"
+            aria-label="アカウント操作・設定"
+            title="アカウント操作・設定"
+          >
+            <svg class="material-icon" aria-hidden="true">
+              <use
+                href="./assets/vendor/material-icons/sprite.svg?v=20261216-14#account_circle"
+              ></use>
+            </svg>
+          </summary>
+          <div class="account-menu-items">
+            <div id="account" hidden>
+              <span id="identity"></span>
+              <label
+                >アカウント切り替え
+                <select id="account-switch" aria-label="アカウント切り替え"></select>
+              </label>
+              <button id="add-account">アカウント追加</button>
+              <button id="logout">ログアウト</button>
+            </div>
+            <div class="utility-bar" id="account-tools" hidden>
+              <details class="disclosure" id="data-tools">
+                <summary>データ管理</summary>
+                <div class="actions">
+                  <button id="export">JSON出力</button><button id="backup">設定バックアップ</button>
+                </div>
+              </details>
+              <details class="disclosure" id="permission-tools">
+                <summary>削除権限 <span id="permission-state" class="muted"></span></summary>
+                <p id="delete-note" class="muted"></p>
+                <div id="permission-actions"></div>
+              </details>
+            </div>
+
+            <div class="pwa-tools">
+              <button id="install-app" hidden>アプリをインストール</button>
+              <button id="update-app" hidden>アプリを更新</button>
+            </div>
+          </div>
+        </details>
+      </div>
+      <progress id="sync-progress" aria-label="通信中" hidden></progress>
+    </header>
+    <main>
+      <section id="login" class="panel login">
+        <h1>GitHubリポジトリを整理する</h1>
+        <p>リポジトリの一覧、作成、複製、設定変更、一括操作をひとつの画面で。</p>
+        <button id="oauth" class="primary" disabled>GitHubでログイン</button>
+        <p id="oauth-note" class="muted"></p>
+        <div id="saved-accounts" hidden>
+          <label
+            >保存済みアカウント<select id="saved-account" aria-label="保存済みアカウント"></select
+          ></label>
+        </div>
+        <label class="check remember"
+          ><input id="remember-login" type="checkbox" />ブラウザを閉じてもログインを保持</label
+        >
+        <p class="muted">
+          再読み込み時はログインと保存済み一覧を復元する。非公開のリポジトリ名・説明なども端末に保存するため、共有端末では利用後にログアウトすること。
+        </p>
+        <details id="pat-details">
+          <summary>Personal Access Tokenでログイン</summary>
+          <form id="pat-form">
+            <label
+              >アクセストークン<input id="pat" type="password" autocomplete="off" required /></label
+            ><button class="primary">ログイン</button>
+          </form>
+          <p class="muted">
+            トークンはこのブラウザに保存される。ログアウトで消去する。<a
+              href="https://github.com/settings/tokens"
+              target="_blank"
+              rel="noopener noreferrer"
+              >GitHubでトークンを管理</a
+            >
+          </p>
+        </details>
+      </section>
+      <p id="pwa-status" class="muted" role="status"></p>
+      <p id="status" role="status" aria-live="polite"></p>
+      <p id="operation-summary" role="status" aria-live="polite"></p>
+      <section id="dashboard" hidden>
+        <div class="heading">
+          <div>
+            <h1>リポジトリ</h1>
+            <p id="counts" class="muted"></p>
+          </div>
+          <button id="create" class="primary fab" aria-label="新規作成">
+            <svg class="material-icon" aria-hidden="true">
+              <use href="./assets/vendor/material-icons/sprite.svg?v=20261216-14#add"></use></svg
+            ><span>新規作成</span>
+          </button>
+        </div>
+        <p id="sync-state" class="muted" role="status" aria-live="polite"></p>
+        <div class="search-tools">
+          <label class="search-field"
+            ><svg class="material-icon" aria-hidden="true">
+              <use href="./assets/vendor/material-icons/sprite.svg?v=20261216-14#search"></use></svg
+            ><span class="sr-only">リポジトリを検索</span
+            ><input id="search" type="search" placeholder="名前・説明・言語・トピックで検索"
+          /></label>
+          <div class="quick-filters" aria-label="よく使う絞り込み">
+            <button class="chip" data-filter="visibility" data-value="public" aria-pressed="false">
+              Public
+            </button>
+            <button class="chip" data-filter="visibility" data-value="private" aria-pressed="false">
+              Private
+            </button>
+            <button class="chip" data-filter="state" data-value="archived" aria-pressed="false">
+              Archived
+            </button>
+            <button class="chip" data-filter="age" data-value="365" aria-pressed="false">
+              1年以上未更新
+            </button>
+          </div>
+          <details class="disclosure" id="filters">
+            <summary>絞り込み・並び順 <span id="filter-count" class="muted"></span></summary>
+            <div class="toolbar">
+              <label
+                >所有者<select id="owner">
+                  <option value="">すべて</option>
+                </select></label
+              ><label
+                >公開範囲<select id="visibility">
+                  <option value="">すべて</option>
+                  <option value="public">Public</option>
+                  <option value="private">Private</option>
+                  <option value="internal">Internal</option>
+                </select></label
+              ><label
+                >状態<select id="state">
+                  <option value="">すべて</option>
+                  <option value="active">使用中</option>
+                  <option value="archived">アーカイブ済み</option>
+                  <option value="fork">Fork</option>
+                  <option value="original">独立リポジトリ</option>
+                </select></label
+              ><label
+                >並び順<select id="sort">
+                  <option value="updated">最終更新</option>
+                  <option value="pushed">最終push</option>
+                  <option value="name">名前</option>
+                  <option value="stars">スター数</option>
+                  <option value="size">サイズ</option>
+                  <option value="oldest">最終pushが古い順</option>
+                </select></label
+              ><label
+                >未更新期間<select id="age">
+                  <option value="">すべて</option>
+                  <option value="90">90日以上</option>
+                  <option value="180">180日以上</option>
+                  <option value="365">1年以上</option>
+                  <option value="730">2年以上</option>
+                </select></label
+              ><button id="reset-filters">条件をリセット</button>
+            </div>
+          </details>
+          <details class="disclosure" id="overview">
+            <summary>統計 <span id="overview-summary" class="muted"></span></summary>
+            <div id="stats" class="stats" aria-label="リポジトリ統計"></div>
+          </details>
+        </div>
+        <section
+          id="selection-panel"
+          class="selection-panel"
+          aria-label="リポジトリの選択と一括操作"
+        >
+          <div class="selection-line">
+            <label class="check"><input type="checkbox" id="select-all" />ページを選択</label
+            ><strong id="selected-count" aria-live="polite"></strong
+            ><button id="select-matches" title="絞り込み結果を全選択">全件選択</button
+            ><button id="clear">解除</button>
+          </div>
+          <div id="bulk-controls" hidden>
+            <label class="sr-only" for="bulk-action">一括操作</label>
+            <div class="bulk-input">
+              <select id="bulk-action">
+                <option value="">一括操作を選択</option>
+                <option value="archive">アーカイブ</option>
+                <option value="unarchive">アーカイブ解除</option>
+                <option value="topics">トピック編集</option>
+                <option value="private">Privateに変更</option>
+                <option value="public">Publicに変更</option>
+                <option value="copy">独立コピー</option>
+                <option value="star">スター追加</option>
+                <option value="unstar">スター解除</option>
+                <option value="features">機能設定</option>
+                <option value="rename">名前の一括変更</option>
+                <option value="readme">READMEを追加</option>
+                <option value="license">LICENSEを追加</option>
+                <option value="restore">設定バックアップの復元</option>
+                <option value="delete">完全削除</option></select
+              ><button id="bulk-run" class="primary">実行</button>
+            </div>
+          </div>
+        </section>
+        <div id="repo-list">
+          <ul id="rows" aria-label="リポジトリ一覧"></ul>
+          <p id="empty" hidden>該当するリポジトリがない。</p>
+        </div>
+        <div class="pagination">
+          <button id="prev">前へ</button><span id="page"></span><button id="next">次へ</button>
+        </div>
+        <details class="panel" id="history">
+          <summary>操作結果</summary>
+          <ol id="results"></ol>
+        </details>
+      </section>
+      <footer>RepoDesk · 2026.12.16-14</footer>
+    </main>
+    <dialog id="dialog">
+      <form id="dialog-form">
+        <div class="heading">
+          <h2 id="dialog-title"></h2>
+          <button type="button" id="cancel" aria-label="閉じる">×</button>
+        </div>
+        <div id="dialog-progress-panel" hidden>
+          <div id="batch-progress-group" hidden>
+            <p id="batch-progress-label" role="status"></p>
+            <progress id="batch-progress" aria-labelledby="batch-progress-label"></progress>
+          </div>
+          <div id="phase-progress-group" hidden>
+            <p id="dialog-progress" role="status"></p>
+            <progress id="phase-progress" aria-labelledby="dialog-progress"></progress>
+          </div>
+        </div>
+        <div id="dialog-body"></div>
+        <p id="dialog-error" role="alert"></p>
+        <div class="actions">
+          <button type="button" id="cancel-bottom">キャンセル</button
+          ><button id="submit" class="primary">実行</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

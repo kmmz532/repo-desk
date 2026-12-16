@@ -1,0 +1,658 @@
+import { initPwa } from './assets/pwa.js?v=20261216-14';
+import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-14';
+import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-14';
+import {
+  loadSession,
+  saveSession,
+  clearSession,
+  setRemember,
+  getRemember,
+  clearRemember,
+  isSessionRemoval,
+  readRepositoryCache,
+  cacheRepositoryList,
+  clearRepositoryCache,
+  listSessions,
+  activateSession,
+  deactivateSession,
+} from './assets/session.js?v=20261216-14';
+import { bulk as runBulk } from './assets/bulk.js?v=20261216-14';
+import {
+  $,
+  make,
+  err,
+  field,
+  choice,
+  progress,
+  resetProgress,
+  checkbox,
+} from './assets/ui.js?v=20261216-14';
+import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-14';
+import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-14';
+import {
+  configured,
+  shared,
+  initAuth,
+  startOAuth,
+  finishOAuth,
+} from './assets/auth.js?v=20261216-14';
+let api,
+  user,
+  cacheId = null,
+  lastSynced = null,
+  fresh = false,
+  verified = false,
+  syncing = false,
+  authSource = null,
+  authScopes = null,
+  repos = [],
+  selected = new Set(),
+  expanded = new Set(),
+  page = 0,
+  busy = false,
+  dialogAction = null,
+  session = 0,
+  deleteAllowed = false,
+  activeRemember = false,
+  externalLogout = false;
+const pageSize = 30;
+const status = (text) => ($('status').textContent = text);
+function setSyncing(value) {
+  syncing = value;
+  $('sync-progress').hidden = !value;
+}
+function result(r, ok, message) {
+  $('history').open = true;
+  const summary = (ok ? '成功: ' : '失敗: ') + r + ' — ' + message;
+  $('results').prepend(make('li', summary));
+  $('operation-summary').textContent = summary;
+}
+function filtered() {
+  return filterRepos(
+    repos,
+    Object.fromEntries(
+      ['search', 'owner', 'visibility', 'state', 'sort', 'age'].map((k) => [k, $(k).value]),
+    ),
+  );
+}
+function visible() {
+  return filtered().slice(page * pageSize, (page + 1) * pageSize);
+}
+function render() {
+  const filteredRepos = filtered();
+  page = Math.max(0, Math.min(page, Math.ceil(filteredRepos.length / pageSize) - 1));
+  const shown = filteredRepos.slice(page * pageSize, (page + 1) * pageSize);
+  $('counts').textContent =
+    filteredRepos.length +
+    ' / ' +
+    repos.length +
+    '件' +
+    (filteredRepos.length
+      ? '（' + (page * pageSize + 1) + '–' + (page * pageSize + shown.length) + '件目）'
+      : '');
+  const hiddenSelected = [...selected].filter(
+    (id) => !filteredRepos.some((r) => r.id === id),
+  ).length;
+  $('selected-count').textContent =
+    selected.size + '件選択中' + (hiddenSelected ? '（絞り込み外 ' + hiddenSelected + '件）' : '');
+  $('select-all').checked = shown.length > 0 && shown.every((r) => selected.has(r.id));
+  $('select-all').indeterminate = shown.some((r) => selected.has(r.id)) && !$('select-all').checked;
+  $('select-all').disabled = busy || !shown.length;
+  $('clear').disabled = busy || !selected.size;
+  $('select-matches').disabled = busy || !filteredRepos.length;
+  $('bulk-action').disabled = busy || !fresh || !selected.size;
+  $('bulk-action').querySelector('option[value="delete"]').disabled = !deleteAllowed;
+  $('bulk-run').disabled =
+    busy ||
+    !fresh ||
+    !selected.size ||
+    !$('bulk-action').value ||
+    ($('bulk-action').value === 'delete' && !deleteAllowed);
+  $('export').disabled = $('backup').disabled = busy || !fresh || !filteredRepos.length;
+  renderOverview(repos);
+  $('bulk-controls').hidden = selected.size === 0;
+  $('selection-panel').classList.toggle('has-selection', selected.size > 0);
+  for (const button of document.querySelectorAll('[data-filter]')) {
+    const active = $(button.dataset.filter).value === button.dataset.value;
+    button.setAttribute('aria-pressed', String(active));
+    button.classList.toggle('active', active);
+    button.disabled = busy;
+  }
+  const n =
+    ['owner', 'visibility', 'state', 'age'].filter((id) => $(id).value).length +
+    ($('sort').value !== 'updated' ? 1 : 0);
+  $('filter-count').textContent = n ? '(' + n + ')' : '';
+  $('permission-state').textContent = deleteAllowed ? '利用可能' : '未付与';
+  $('delete-note').textContent = deleteAllowed
+    ? '完全削除には対象一覧と確認文字列が必要。'
+    : 'delete_repo 権限を追加するか、対応するPATを利用する。';
+  $('refresh').disabled = busy || syncing;
+  $('logout').disabled = busy;
+  $('account-switch').disabled = busy || syncing;
+  $('add-account').disabled = busy || syncing;
+  $('create').disabled = busy || !fresh;
+  $('grant-delete')?.toggleAttribute('disabled', busy || !fresh);
+  renderRepositories(shown, {
+    selected,
+    expanded,
+    busy,
+    readOnly: !fresh,
+    onSelect: (r, checked) => {
+      if (checked) selected.add(r.id);
+      else selected.delete(r.id);
+      render();
+    },
+    editRepo,
+    duplicate,
+    manageBranches,
+    repoActions,
+  });
+  $('sync-state').textContent =
+    (fresh ? '最新取得済み' : syncing ? '更新中 · 操作は取得完了後' : 'キャッシュ表示 · 閲覧のみ') +
+    (lastSynced ? ' / ' + new Date(lastSynced).toLocaleString() : '');
+  $('page').textContent =
+    page + 1 + ' / ' + Math.max(1, Math.ceil(filteredRepos.length / pageSize));
+  $('prev').disabled = page === 0 || busy;
+  $('next').disabled = (page + 1) * pageSize >= filteredRepos.length || busy;
+}
+function applyList(list) {
+  repos = list;
+  const ids = new Set(repos.map((r) => r.id));
+  selected = new Set([...selected].filter((id) => ids.has(id)));
+  expanded = new Set([...expanded].filter((id) => ids.has(id)));
+  const old = $('owner').value;
+  $('owner').replaceChildren(
+    new Option('すべて', ''),
+    ...[...new Set(repos.map((r) => r.owner.login))].sort().map((o) => new Option(o, o)),
+  );
+  if ([...$('owner').options].some((o) => o.value === old)) $('owner').value = old;
+}
+function renderAccountChoices() {
+  const profiles = listSessions();
+  const active = loadSession()?.profileId;
+  for (const id of ['account-switch', 'saved-account']) {
+    const select = $(id);
+    select.replaceChildren(
+      new Option('アカウントを選択', ''),
+      ...profiles.map((p) => new Option('@' + p.account.login, p.profileId)),
+    );
+    if (id === 'account-switch' && active) select.value = active;
+  }
+  $('saved-accounts').hidden = profiles.length === 0;
+}
+function showAccount(account) {
+  user = account;
+  $('identity').textContent = '@' + account.login;
+  $('active-account-label').textContent = '@' + account.login;
+  $('active-account-label').hidden = false;
+  $('login').hidden = true;
+  $('account').hidden = false;
+  $('account-tools').hidden = false;
+  $('refresh').hidden = false;
+  $('dashboard').hidden = false;
+  renderAccountChoices();
+}
+function setPermissions(candidate, source, grantedScopes) {
+  deleteAllowed =
+    source === 'pat'
+      ? candidate.scopes === null || candidate.scopes.includes('delete_repo')
+      : Boolean((candidate.scopes ?? grantedScopes)?.includes('delete_repo'));
+}
+function showGrantButton() {
+  $('grant-delete')?.remove();
+  if (configured && authSource === 'oauth' && !deleteAllowed && verified) {
+    const b = make('button', '削除権限を追加', { disabled: !fresh || busy });
+    b.id = 'grant-delete';
+    b.onclick = () => {
+      if (!fresh || busy) return;
+      if (
+        confirm(
+          shared
+            ? '共有OAuth Appに delete_repo 権限を追加する。他の共用サービスの認可にも影響する可能性がある。続行する？'
+            : '削除権限を持つOAuth認証を開始する。続行する？',
+        )
+      ) {
+        setRemember(activeRemember);
+        startOAuth(true).catch((e) => status(err(e)));
+      }
+    };
+    $('permission-actions').append(b);
+  }
+}
+async function refresh() {
+  if (!api || syncing) return;
+  if (!verified) {
+    const saved = loadSession();
+    if (saved) return login(saved.token, saved.source, saved.scopes, saved.remember, true);
+    return;
+  }
+  const current = api;
+  setSyncing(true);
+  fresh = false;
+  render();
+  status('最新情報を取得中…');
+  try {
+    const list = await current.repos((count) => {
+      if (api === current) status('リポジトリを取得しています… ' + count + '件取得済み');
+    });
+    if (api !== current || externalLogout) return;
+    applyList(list);
+    lastSynced = Date.now();
+    fresh = true;
+    setPermissions(current, authSource, authScopes);
+    const cached = cacheRepositoryList(cacheId, activeRemember, user, list);
+    status(cacheId && !cached ? '一覧を保存できなかった。次回はネットワークから取得する。' : '');
+  } catch (e) {
+    if (api !== current) return;
+    if (e.status === 401) {
+      logout();
+      status('認証の有効期限切れ。再ログインすること。');
+      return;
+    }
+    status('取得失敗: ' + err(e) + (lastSynced ? '。保存済み一覧を閲覧できる。' : ''));
+  } finally {
+    if (api === current) {
+      setSyncing(false);
+      busy = false;
+      if (externalLogout) {
+        logout({ remote: true });
+        return;
+      }
+      showGrantButton();
+      render();
+    }
+  }
+}
+async function login(token, source, grantedScopes = null, remember = false, restoring = false) {
+  const seq = ++session;
+  const candidate = new GitHub(token);
+  const saved = restoring ? loadSession() : null;
+  if (saved) cacheId = saved.cacheId;
+  const cached = saved?.token === token ? readRepositoryCache(saved) : null;
+  authSource = source;
+  authScopes = grantedScopes;
+  activeRemember = remember;
+  fresh = false;
+  verified = false;
+  setSyncing(true);
+  status('認証中…');
+  $('oauth').disabled = true;
+  $('pat-form').querySelector('button').disabled = true;
+  if (cached) {
+    api = candidate;
+    cacheId = saved.cacheId;
+    lastSynced = cached.savedAt;
+    showAccount(cached.account);
+    applyList(cached.repos);
+    setPermissions(candidate, source, grantedScopes);
+    render();
+  }
+  try {
+    const account = await candidate.get('/user');
+    if (seq !== session || externalLogout) return;
+    if (
+      cached &&
+      (cached.account.login.toLowerCase() !== account.login.toLowerCase() ||
+        (cached.account.id != null && account.id !== cached.account.id))
+    ) {
+      clearRepositoryCache(remember);
+      applyList([]);
+      lastSynced = null;
+    }
+    cacheId = saveSession(token, source, candidate.scopes ?? grantedScopes, remember, account);
+    api = candidate;
+    verified = true;
+    showAccount(account);
+    setPermissions(candidate, source, grantedScopes);
+    setSyncing(false);
+    await refresh();
+    if (seq !== session) return;
+    if (!cacheId) status('ログイン情報を保存できない。再読み込み時は再認証が必要。');
+  } catch (e) {
+    if (seq !== session) return;
+    if (e.status === 401) {
+      logout();
+      status('認証の有効期限切れ。再ログインすること。');
+    } else if (cached && (e.status == null || e.status >= 500 || e.status === 429)) {
+      status('認証を確認できない: ' + err(e) + '。保存済み一覧を閲覧できる。');
+    } else {
+      if (cached) {
+        clearRepositoryCache(remember);
+        logout();
+      }
+      status((restoring ? '自動ログイン失敗: ' : '認証失敗: ') + err(e));
+    }
+  } finally {
+    if (seq === session) {
+      setSyncing(false);
+      busy = false;
+      if (externalLogout) {
+        logout({ remote: true });
+        return;
+      }
+      if (api) {
+        showGrantButton();
+        render();
+      }
+      $('oauth').disabled = !configured;
+      $('pat-form').querySelector('button').disabled = false;
+    }
+  }
+}
+function logout({ remote = false, switching = false } = {}) {
+  session++;
+  if (!remote && !switching) clearSession();
+  else deactivateSession();
+  activeRemember = false;
+  externalLogout = false;
+  busy = false;
+  setSyncing(false);
+  fresh = false;
+  verified = false;
+  cacheId = null;
+  lastSynced = null;
+  authSource = null;
+  authScopes = null;
+  clearRemember();
+  $('remember-login').checked = false;
+  $('pat-details').open = false;
+  $('pat').value = '';
+  dialogAction = null;
+  $('dialog-body').replaceChildren();
+  $('dialog-error').textContent = '';
+  resetProgress();
+  $('stats').replaceChildren();
+  for (const id of ['search', 'owner', 'visibility', 'state', 'age', 'bulk-action'])
+    $(id).value = '';
+  $('sort').value = 'updated';
+  api = null;
+  user = null;
+  repos = [];
+  selected.clear();
+  expanded.clear();
+  page = 0;
+  deleteAllowed = false;
+  $('results').replaceChildren();
+  $('operation-summary').textContent = '';
+  $('rows').replaceChildren();
+  $('owner').replaceChildren(new Option('すべて', ''));
+  $('grant-delete')?.remove();
+  for (const id of ['filters', 'overview', 'data-tools', 'permission-tools', 'account-menu'])
+    $(id).open = false;
+  $('selection-panel').classList.remove('has-selection');
+  $('login').hidden = false;
+  $('dashboard').hidden = true;
+  $('account').hidden = true;
+  $('account-tools').hidden = true;
+  $('refresh').hidden = true;
+  $('identity').textContent = '';
+  $('active-account-label').textContent = '';
+  $('active-account-label').hidden = true;
+  $('oauth').disabled = !configured;
+  $('pat-form').querySelector('button').disabled = false;
+  renderAccountChoices();
+  status(switching ? 'アカウントを選択するか、新しくログインする。' : 'ログアウトした。');
+}
+function open(title, action) {
+  if (busy || !fresh) return;
+  $('dialog-title').textContent = title;
+  $('dialog-body').replaceChildren();
+  $('dialog-error').textContent = '';
+  resetProgress();
+  $('submit').disabled = false;
+  $('submit').textContent = '実行';
+  dialogAction = action;
+  $('dialog').showModal();
+}
+function ownerInput() {
+  const x = field('作成先（個人またはOrganization）', 'owner', user.login);
+  x.required = true;
+}
+function assertNames(owner, name) {
+  if (!validName(name) || !/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(owner))
+    throw new Error('所有者またはリポジトリ名が不正。');
+}
+const dialogs = () =>
+  repositoryDialogs({ api, user, open, ownerInput, assertNames, verifyRepo, snapshot, result });
+const createRepo = () => dialogs().createRepo();
+const editRepo = (r) => dialogs().editRepo(r);
+const duplicate = (r) => dialogs().duplicate(r);
+const manageBranches = (r) => dialogs().manageBranches(r);
+const repoActions = (r) => dialogs().repoActions(r);
+const featureFields = () => dialogs().featureFields();
+const readFeatures = (form) => dialogs().readFeatures(form);
+const verifyRepo = (r, admin = false) => verifyRepository(api, r, admin);
+const snapshot = (source, owner, name, sha, skipWorkflows, visibility = 'private') =>
+  copySnapshot(api, user, source, owner, name, sha, skipWorkflows, {
+    progress,
+    result,
+    visibility,
+  });
+const bulk = (kind) =>
+  runBulk(kind, {
+    api,
+    user,
+    repos,
+    selected,
+    deleteAllowed,
+    status,
+    open,
+    verifyRepo,
+    snapshot,
+    result,
+    ownerInput,
+    assertNames,
+    featureFields,
+    readFeatures,
+  });
+$('dialog-form').onsubmit = async (e) => {
+  e.preventDefault();
+  if (!dialogAction || busy || !fresh) return;
+  const form = new FormData(e.currentTarget);
+  busy = true;
+  progress($('dialog-title').textContent + 'を実行しています…');
+  $('submit').disabled = $('cancel').disabled = $('cancel-bottom').disabled = true;
+  render();
+  $('dialog-error').textContent = '';
+  const inputs = [...$('dialog-body').querySelectorAll('input,select,textarea,button')].map(
+    (el) => [el, el.disabled],
+  );
+  for (const [el] of inputs) el.disabled = true;
+  try {
+    const next = await dialogAction(form);
+    dialogAction = null;
+    $('dialog').close();
+    if (typeof next === 'function') {
+      busy = false;
+      render();
+      next();
+    } else await refresh();
+  } catch (e) {
+    resetProgress();
+    $('dialog-error').textContent = err(e);
+    busy = false;
+    render();
+  } finally {
+    for (const [el, disabled] of inputs) if (el.isConnected) el.disabled = disabled;
+    $('cancel').disabled = $('cancel-bottom').disabled = false;
+    if (!$('dialog').open || $('dialog-error').textContent) $('submit').disabled = false;
+    if (externalLogout) {
+      $('dialog').close();
+      logout({ remote: true });
+    }
+  }
+};
+$('dialog').addEventListener('cancel', (e) => {
+  if (busy) e.preventDefault();
+});
+$('dialog').addEventListener('close', () => {
+  if (!$('dialog').open) {
+    dialogAction = null;
+    $('dialog-body').replaceChildren();
+    $('dialog-error').textContent = '';
+    resetProgress();
+  }
+});
+$('cancel').onclick = $('cancel-bottom').onclick = () => $('dialog').close();
+for (const id of ['search', 'owner', 'visibility', 'state', 'sort', 'age'])
+  $(id).addEventListener('input', () => {
+    page = 0;
+    render();
+  });
+for (const button of document.querySelectorAll('[data-filter]')) {
+  button.onclick = () => {
+    const select = $(button.dataset.filter);
+    select.value = select.value === button.dataset.value ? '' : button.dataset.value;
+    page = 0;
+    render();
+  };
+}
+$('reset-filters').onclick = () => {
+  for (const id of ['owner', 'visibility', 'state', 'age']) $(id).value = '';
+  $('sort').value = 'updated';
+  page = 0;
+  render();
+};
+$('select-all').onchange = () => {
+  for (const r of visible())
+    if ($('select-all').checked) selected.add(r.id);
+    else selected.delete(r.id);
+  render();
+};
+$('clear').onclick = () => {
+  selected.clear();
+  render();
+};
+$('prev').onclick = () => {
+  page--;
+  render();
+};
+$('next').onclick = () => {
+  page++;
+  render();
+};
+$('select-matches').onclick = () => {
+  for (const r of filtered()) selected.add(r.id);
+  render();
+};
+$('bulk-action').onchange = render;
+$('bulk-run').onclick = () => bulk($('bulk-action').value);
+$('export').onclick = () => {
+  const items = filtered().map((r) => ({
+    name: r.full_name,
+    description: r.description,
+    visibility: r.visibility,
+    archived: r.archived,
+    fork: r.fork,
+    language: r.language,
+    topics: r.topics,
+    pushed_at: r.pushed_at,
+    stars: r.stargazers_count,
+  }));
+  if (!confirm('非公開リポジトリのメタデータも含まれる場合がある。JSONを保存する？')) return;
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' }),
+  );
+  const a = make('a', undefined, { href: url, download: 'repositories.json' });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+$('backup').onclick = () => {
+  if (!confirm('非公開リポジトリの設定も含まれる。保存する？')) return;
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(metadataBackup(filtered()), null, 2)], { type: 'application/json' }),
+  );
+  make('a', undefined, { href: url, download: 'repository-settings.json' }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+$('create').onclick = createRepo;
+$('refresh').onclick = () => refresh();
+$('logout').onclick = () => logout();
+document.addEventListener('click', (event) => {
+  if (!$('account-menu').contains(event.target)) $('account-menu').open = false;
+  for (const menu of document.querySelectorAll('.repo-menu[open]')) {
+    if (!menu.contains(event.target)) menu.open = false;
+  }
+});
+$('account-menu').addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    $('account-menu').open = false;
+    $('account-menu').querySelector('summary').focus();
+  }
+});
+function switchAccount(id) {
+  if (!id || busy || syncing) return;
+  if (loadSession()?.profileId === id && api) return;
+  logout({ switching: true });
+  const saved = activateSession(id);
+  if (saved) login(saved.token, saved.source, saved.scopes, saved.remember, true);
+}
+$('account-switch').onchange = () => {
+  $('account-menu').open = false;
+  switchAccount($('account-switch').value);
+};
+$('saved-account').onchange = () => switchAccount($('saved-account').value);
+$('add-account').onclick = () => {
+  if (!busy && !syncing) logout({ switching: true });
+};
+renderAccountChoices();
+$('pat-form').onsubmit = (e) => {
+  e.preventDefault();
+  const token = $('pat').value.trim();
+  $('pat').value = '';
+  if (token) login(token, 'pat', null, $('remember-login').checked);
+};
+$('oauth').disabled = true;
+$('oauth-note').textContent = 'OAuth設定を確認中…';
+$('remember-login').checked = getRemember();
+$('oauth').onclick = () => {
+  setRemember($('remember-login').checked);
+  startOAuth(false, true).catch((e) => status(err(e)));
+};
+let initializingAuth = true;
+initAuth()
+  .then(async () => {
+    $('oauth').disabled = !configured;
+    $('oauth-note').textContent = configured
+      ? shared
+        ? '共有GitHub OAuth。削除権限はログイン後に追加できる。'
+        : '通常認証では削除権限を要求しない。'
+      : 'OAuth設定が無効。PATでログインできる。';
+    const auth = await finishOAuth();
+    if (api || session !== 0) return;
+    if (auth) {
+      const remember = getRemember();
+      clearRemember();
+      await login(auth.token, 'oauth', auth.scopes, remember);
+    } else {
+      const saved = loadSession();
+      if (saved) {
+        $('remember-login').checked = saved.remember;
+        await login(saved.token, saved.source, saved.scopes, saved.remember, true);
+      }
+    }
+  })
+  .catch((e) => {
+    if (!configured) $('oauth-note').textContent = 'OAuth設定エラー。PATでログインできる。';
+    status(err(e));
+  })
+  .finally(() => {
+    initializingAuth = false;
+  });
+
+initPwa(() => !initializingAuth && !busy && !syncing && !$('dialog').open);
+
+// Only synchronize removal/replacement of a remembered credential, not other apps' storage.
+window.addEventListener('storage', (event) => {
+  if (!activeRemember || !isSessionRemoval(event, cacheId)) {
+    renderAccountChoices();
+    return;
+  }
+  if (busy) {
+    externalLogout = true;
+    return;
+  }
+  if ($('dialog').open) $('dialog').close();
+  logout({ remote: true });
+});
