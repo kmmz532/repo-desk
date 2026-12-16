@@ -1,4 +1,4 @@
-import { $, make } from './ui.js?v=20261216-28';
+import { $, make } from './ui.js?v=20261216-29';
 let lastOverview;
 export function renderOverview(repos) {
   if (lastOverview === repos && $('stats').childElementCount) return;
@@ -144,7 +144,7 @@ export function renderRepositories(
     svg.setAttribute('class', 'material-icon');
     svg.setAttribute('aria-hidden', 'true');
     const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-    use.setAttribute('href', './assets/vendor/material-icons/sprite.svg?v=20261216-28#more_vert');
+    use.setAttribute('href', './assets/vendor/material-icons/sprite.svg?v=20261216-29#more_vert');
     svg.append(use);
     summary.append(svg);
     const items = make('div', undefined, { className: 'repo-menu-items' });

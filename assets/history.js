@@ -1,4 +1,4 @@
-import { repoPath, validBranch } from './github.js?v=20261216-28';
+import { repoPath, validBranch } from './github.js?v=20261216-29';
 
 const limits = { commits: 500, trees: 2000, blobs: 2000, bytes: 50 * 1024 * 1024, refs: 100 };
 const shaPattern = /^[a-f0-9]{40}$/i;
@@ -264,8 +264,7 @@ export async function copyHistory(
     }
   }
   if (!copy) {
-    if (checkpoint && state.config.reuse)
-      throw Error('再利用するコピー先が見つからない。');
+    if (checkpoint && state.config.reuse) throw Error('再利用するコピー先が見つからない。');
     progress('コピー先をPrivateで作成しています…');
     checkCancelled();
     copy = await api.create(owner, user.login, {
@@ -339,7 +338,10 @@ export async function copyHistory(
   ];
   try {
     const published = copy.visibility === 'public';
-    if (copy.visibility !== 'private' && !(published && state.finalizing && visibility === 'public'))
+    if (
+      copy.visibility !== 'private' &&
+      !(published && state.finalizing && visibility === 'public')
+    )
       throw Error('コピー先の公開範囲が変更された。');
     if (existing && state.seed) {
       const allowed = new Map(
@@ -359,8 +361,7 @@ export async function copyHistory(
       if (![state.initial, state.bootstrap, defaultBranch].includes(copy.default_branch))
         throw Error('宛先の既定ブランチが変更された。');
     }
-    if (published && !state.setupComplete)
-      throw Error('初期化が完了していない宛先は変更しない。');
+    if (published && !state.setupComplete) throw Error('初期化が完了していない宛先は変更しない。');
     if (!state.setupComplete) {
       if (!state.seed) {
         state.initial = copy.default_branch;
@@ -494,7 +495,10 @@ export async function copyHistory(
     if (checkpoint) {
       const expected = new Map(refs.map((item) => ['refs/' + item.ref, item.sha]));
       const actual = await listRefs();
-      if (actual.length !== expected.size || actual.some((r) => expected.get(r.ref) !== r.object.sha))
+      if (
+        actual.length !== expected.size ||
+        actual.some((r) => expected.get(r.ref) !== r.object.sha)
+      )
         throw Error('最終確認で参照の差異を検出した。');
       state.finalizing = true;
       persist();
@@ -502,7 +506,9 @@ export async function copyHistory(
     if (!published && (visibility === 'public' || checkpoint)) {
       progress('検証済みの履歴を確定しています…');
       const final = await write('', 'PATCH', {
-        ...(checkpoint ? { description: state.originalDescription ?? source.description ?? '' } : {}),
+        ...(checkpoint
+          ? { description: state.originalDescription ?? source.description ?? '' }
+          : {}),
         ...(visibility === 'public' ? { private: false } : {}),
       });
       checkTarget(final);
