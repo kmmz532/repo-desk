@@ -1,4 +1,4 @@
-import { closeHelp } from './help.js?v=20261216-27';
+import { closeHelp } from './help.js?v=20261216-28';
 import {
   $,
   make,
@@ -12,7 +12,7 @@ import {
   copyVisibilityFields,
   readCopyVisibility,
   helpChip,
-} from './ui.js?v=20261216-27';
+} from './ui.js?v=20261216-28';
 import {
   repoPath,
   validBranch,
@@ -21,11 +21,80 @@ import {
   featurePatch,
   branchMerged,
   gitCopyCommands,
-} from './github.js?v=20261216-27';
-import { visibilityPatch } from './operations.js?v=20261216-27';
-import { copyHistory } from './history.js?v=20261216-27';
+} from './github.js?v=20261216-28';
+import { visibilityPatch } from './operations.js?v=20261216-28';
+import { copyHistory } from './history.js?v=20261216-28';
+import { withHistoryLock } from './history-checkpoint.js?v=20261216-28';
 export function repositoryDialogs(context) {
-  const { api, user, open, ownerInput, assertNames, verifyRepo, snapshot, result } = context;
+  const { api, user, open, ownerInput, assertNames, verifyRepo, snapshot, result, historyJournal } =
+    context;
+  async function runHistory(config) {
+    return withHistoryLock(config.owner + '/' + config.name, async () => {
+      const store = historyJournal();
+      const state = store.begin(config);
+      const controller = new AbortController();
+      const cancel = make('button', '一時中断（再開可能）', { type: 'button' });
+      cancel.onclick = () => {
+        controller.abort(Error('履歴コピーを中断した。保存した位置から再開できる。'));
+        cancel.disabled = true;
+        progress('安全な区切りで中断しています…');
+      };
+      $('dialog-body').prepend(cancel);
+      const stopMonitoring = monitorRequests(api);
+      try {
+        const source = await api.get(repoPath(config.source), { signal: controller.signal });
+        if (source.id !== config.source.id) throw Error('コピー元のリポジトリIDが変化した。');
+        const copied = await copyHistory(
+          api,
+          user,
+          source,
+          config.owner,
+          config.name,
+          config.heads,
+          config.defaultBranch,
+          config.includeTags,
+          config.visibility,
+          {
+            progress,
+            batch: batchProgress,
+            signal: controller.signal,
+            checkpoint: { state, store },
+          },
+        );
+        store.clear();
+        result(
+          copied.repo.full_name,
+          true,
+          copied.commits +
+            'コミットを再構築（SHA一致 ' +
+            copied.unchanged +
+            '件）' +
+            (copied.actionsDisabled ? '。Actionsは停止中。設定から有効化すること。' : ''),
+        );
+      } finally {
+        stopMonitoring();
+        cancel.remove();
+      }
+    });
+  }
+  function resumeHistory(job) {
+    if (!job) return;
+    const config = job.config;
+    open('履歴コピーの再開', async (form) => {
+      if (config.visibility === 'public' && !form.has('confirm-public-copy'))
+        throw Error('公開する履歴を確認すること。');
+      await runHistory(config);
+    });
+    $('dialog-body').append(
+      make('p', config.source.full_name + ' → ' + config.owner + '/' + config.name),
+      make('p', '固定したコピー元SHAを使用する。作成済みの宛先はIDと参照を再確認する。'),
+      make('p', '転送済みコミット: ' + job.objects.commits.length + '件'),
+      make('p', '公開範囲: ' + config.visibility),
+    );
+    if (config.visibility === 'public')
+      checkbox('公開する履歴に機密情報がないことを再確認した', 'confirm-public-copy');
+    $('submit').textContent = '続きから再開';
+  }
   function createRepo() {
     open('新規リポジトリ', async (form) => {
       const owner = form.get('owner').trim(),
@@ -359,47 +428,16 @@ export function repositoryDialogs(context) {
         const heads = selected
           ? [{ name: 'main', sha: selected.commit.sha }]
           : branches.map((b) => ({ name: b.name, sha: b.commit.sha }));
-        const controller = new AbortController();
-        const cancel = make('button', '履歴調査を中止', { type: 'button' });
-        cancel.onclick = () => {
-          controller.abort(Error('履歴調査を中止した。コピー先は作成していない。'));
-          cancel.disabled = true;
-          progress('調査を中止しています…');
-        };
-        $('dialog-body').prepend(cancel);
-        let copied;
-        const stopMonitoring = monitorRequests(api);
-        try {
-          copied = await copyHistory(
-            api,
-            user,
-            fresh,
-            owner,
-            name,
-            heads,
-            selected ? 'main' : fresh.default_branch,
-            !selected,
-            visibility,
-            {
-              progress,
-              batch: batchProgress,
-              signal: controller.signal,
-              onPrepared: () => cancel.remove(),
-            },
-          );
-        } finally {
-          stopMonitoring();
-          cancel.remove();
-        }
-        result(
-          copied.repo.full_name,
-          true,
-          copied.commits +
-            'コミットを再構築（SHA一致 ' +
-            copied.unchanged +
-            '件）' +
-            (copied.actionsDisabled ? '。Actionsは停止中。設定から有効化すること。' : ''),
-        );
+        await runHistory({
+          source: { id: fresh.id, full_name: fresh.full_name },
+          owner,
+          name,
+          heads,
+          defaultBranch: selected ? 'main' : fresh.default_branch,
+          includeTags: !selected,
+          visibility,
+          reuse: form.has('reuse-history-target'),
+        });
       } else if (mode === 'history') {
         const visibility = readCopyVisibility(form);
         const branchName = form.get('branch');
@@ -470,6 +508,10 @@ export function repositoryDialogs(context) {
         'skip-workflows',
         true,
       );
+    const reuse = checkbox(
+      '旧版で中断した宛先を再利用（初期化用ブランチのみのPrivateリポジトリ）',
+      'reuse-history-target',
+    );
     const note = helpChip(
       '独立コピーの詳細',
       '選択したコミットのファイルのみ。500ファイル/10 MiBまで。LFS・サブモジュール・Issue・PR・設定は対象外。',
@@ -480,7 +522,7 @@ export function repositoryDialogs(context) {
     );
     const apiNote = helpChip(
       'REST API履歴コピーの詳細',
-      '作者・コミッター・日時・マージ構造を再構築する。500コミット、Tree/Blob各2000件、50 MiB、参照100件まで。LFS・サブモジュールは対象外。調査中は中止可能。宛先作成後の中断再開は未対応。',
+      '作者・コミッター・日時・マージ構造を再構築する。500コミット、Tree/Blob各2000件、50 MiB、参照100件まで。LFS・サブモジュールは対象外。同じタブで再読み込みしても再開可能。既存宛先の参照は上書きしない。',
     );
     const warning = make('p', '', { className: 'copy-warning' });
     $('dialog-body').append(note, historyNote, apiNote, warning);
@@ -496,13 +538,14 @@ export function repositoryDialogs(context) {
       }
       branch.disabled = branch.parentElement.hidden = !snapshotMode && !historyMode;
       skip.disabled = skip.parentElement.hidden = !snapshotMode;
+      reuse.disabled = reuse.parentElement.hidden = !apiMode;
       $('submit').disabled = (snapshotMode || historyMode) && !branches.length;
       note.hidden = !snapshotMode;
       historyNote.hidden = mode.value !== 'history';
       apiNote.hidden = !apiMode;
       warning.hidden = !snapshotMode && !historyMode;
       warning.textContent = apiMode
-        ? 'SHA・署名は変わり得る。過去の履歴も公開対象。Actionsを含む場合は権限が必要で、宛先では停止する。失敗時はPrivateの宛先が残る。処理中はタブを閉じないこと。'
+        ? 'SHA・署名は変わり得る。過去の履歴も公開対象。Actionsを含む場合は権限が必要で、宛先では停止する。失敗時はPrivateの宛先が残る。同じタブなら再読み込み後も再開できる。'
         : mode.value === 'history'
           ? '過去の履歴も公開対象。端末でコマンドを実行するまで転送は完了しない。'
           : '履歴は含まれない。失敗時は作成先を自動削除しない。';
@@ -595,6 +638,7 @@ export function repositoryDialogs(context) {
     createRepo,
     editRepo,
     duplicate,
+    resumeHistory,
     manageBranches,
     repoActions,
     featureFields,

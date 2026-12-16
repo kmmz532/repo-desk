@@ -76,7 +76,7 @@ export function bindHelp(button, tip) {
   });
 }
 
-document.addEventListener(
+globalThis.document?.addEventListener(
   'keydown',
   (event) => {
     if (event.key !== 'Escape' || !active) return;
@@ -86,10 +86,10 @@ document.addEventListener(
   },
   true,
 );
-document.addEventListener('pointerdown', (event) => {
+globalThis.document?.addEventListener('pointerdown', (event) => {
   if (active && !active.button.contains(event.target) && !active.tip.contains(event.target))
     closeHelp();
 });
-document.addEventListener('close', () => closeHelp(), true);
-window.addEventListener('resize', position);
-document.addEventListener('scroll', position, true);
+globalThis.document?.addEventListener('close', () => closeHelp(), true);
+globalThis.window?.addEventListener('resize', position);
+globalThis.document?.addEventListener('scroll', position, true);

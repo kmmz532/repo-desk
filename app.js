@@ -1,6 +1,6 @@
-import { initPwa } from './assets/pwa.js?v=20261216-27';
-import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-27';
-import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-27';
+import { initPwa } from './assets/pwa.js?v=20261216-28';
+import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-28';
+import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-28';
 import {
   loadSession,
   saveSession,
@@ -15,10 +15,10 @@ import {
   listSessions,
   activateSession,
   deactivateSession,
-} from './assets/session.js?v=20261216-27';
-import { inspectFork, scanForks } from './assets/forks.js?v=20261216-27';
-import { transferDialog } from './assets/transfer.js?v=20261216-27';
-import { bulk as runBulk } from './assets/bulk.js?v=20261216-27';
+} from './assets/session.js?v=20261216-28';
+import { inspectFork, scanForks } from './assets/forks.js?v=20261216-28';
+import { transferDialog } from './assets/transfer.js?v=20261216-28';
+import { bulk as runBulk } from './assets/bulk.js?v=20261216-28';
 import {
   $,
   make,
@@ -29,17 +29,18 @@ import {
   progress,
   resetProgress,
   checkbox,
-} from './assets/ui.js?v=20261216-27';
-import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-27';
-import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-27';
+} from './assets/ui.js?v=20261216-28';
+import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-28';
+import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-28';
 import {
   configured,
   shared,
   initAuth,
   startOAuth,
   finishOAuth,
-} from './assets/auth.js?v=20261216-27';
-import { recoveryStore, recoverableTargets } from './assets/recovery.js?v=20261216-27';
+} from './assets/auth.js?v=20261216-28';
+import { recoveryStore, recoverableTargets } from './assets/recovery.js?v=20261216-28';
+import { historyCheckpoint } from './assets/history-checkpoint.js?v=20261216-28';
 let api,
   user,
   cacheId = null,
@@ -69,6 +70,56 @@ const filterIds = ['search', 'owner', 'visibility', 'state', 'sort', 'age', 'bul
 const displayIds = ['page-size', 'density', 'owner-labels'];
 const viewKey = () => 'repo-desk:view:v1:' + cacheId;
 const journal = () => recoveryStore(sessionStorage, 'repo-desk:job:v1:' + cacheId);
+function historyJournal() {
+  if (!cacheId || !verified) throw Error('認証情報を保存できないため再開できない。');
+  return historyCheckpoint(sessionStorage, 'repo-desk:history:v1:' + cacheId);
+}
+function showHistoryRecovery() {
+  const panel = $('history-recovery');
+  panel.hidden = true;
+  if (busy || !verified || !cacheId) return;
+  try {
+    const job = historyJournal().read();
+    if (!job) return;
+    panel.hidden = false;
+    $('history-recovery-summary').textContent =
+      job.config.source.full_name +
+      ' → ' +
+      job.config.owner +
+      '/' +
+      job.config.name +
+      '｜保存済みコミット ' +
+      job.objects.commits.length +
+      '件・Blob ' +
+      job.objects.blobs.length +
+      '件' +
+      (job.destinationId ? '｜宛先作成済み' : '｜宛先未確認');
+    $('resume-history').disabled = !fresh;
+    $('discard-history').disabled = false;
+  } catch (error) {
+    panel.hidden = false;
+    $('history-recovery-summary').textContent = err(error);
+    $('resume-history').disabled = true;
+  }
+}
+$('resume-history').onclick = () => {
+  if (busy || !fresh) return;
+  try {
+    dialogs().resumeHistory(historyJournal().read());
+  } catch (error) {
+    status(err(error));
+  }
+};
+$('discard-history').onclick = () => {
+  if (busy || !confirm('履歴コピーの再開情報を破棄する。GitHubの宛先は削除しない。続行する？'))
+    return;
+  try {
+    historyJournal().clear();
+    showHistoryRecovery();
+  } catch (error) {
+    status(err(error));
+  }
+};
 function saveView() {
   if (!cacheId || !verified || !restoredView) return;
   try {
@@ -284,6 +335,7 @@ function render() {
   $('prev').disabled = page === 0 || busy;
   $('next').disabled = (page + 1) * pageSize >= filteredRepos.length || busy;
   showRecovery();
+  showHistoryRecovery();
   saveView();
 }
 function applyList(list) {
@@ -516,6 +568,7 @@ function logout({ remote = false, switching = false } = {}) {
   if (!switching && cacheId) {
     try {
       journal().clear();
+      historyCheckpoint(sessionStorage, 'repo-desk:history:v1:' + cacheId).clear();
       sessionStorage.removeItem(viewKey());
     } catch {}
   }
@@ -603,7 +656,17 @@ function assertNames(owner, name) {
     throw new Error('所有者またはリポジトリ名が不正。');
 }
 const dialogs = () =>
-  repositoryDialogs({ api, user, open, ownerInput, assertNames, verifyRepo, snapshot, result });
+  repositoryDialogs({
+    api,
+    user,
+    open,
+    ownerInput,
+    assertNames,
+    verifyRepo,
+    snapshot,
+    result,
+    historyJournal,
+  });
 const createRepo = () => dialogs().createRepo();
 const editRepo = (r) => dialogs().editRepo(r);
 const duplicate = (r) => dialogs().duplicate(r);

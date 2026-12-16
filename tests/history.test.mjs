@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { copyHistory, planHistory } from '../assets/history.js';
+import { historyCheckpoint } from '../assets/history-checkpoint.js';
 
 const sha = (value) => value.toString(16).padStart(40, '0');
 const root = sha(1),
@@ -37,7 +38,8 @@ function fixture({ badBlob = false, scopes = ['repo', 'workflow'] } = {}) {
   const writes = [],
     saved = new Map();
   let created = false,
-    disabled = false;
+    disabled = false,
+    creates = 0;
   const api = {
     scopes,
     async get(path) {
@@ -71,10 +73,21 @@ function fixture({ badBlob = false, scopes = ['repo', 'workflow'] } = {}) {
           tagger: person,
           object: { type: 'commit', sha: merge },
         };
-      if (path === '/repos/a/copy') return { ...destination };
+      if (path === '/repos/a/copy') {
+        if (!created) throw Object.assign(Error('not found'), { status: 404 });
+        return { ...destination };
+      }
+      if (path === '/repos/a/copy/git/commits/' + seed)
+        return { sha: seed, parents: [], message: 'Initial commit' };
+      if (path.startsWith('/repos/a/copy/git/matching-refs/')) {
+        const prefix = path.slice('/repos/a/copy/git/matching-refs/'.length);
+        return [...refs]
+          .filter(([ref]) => ref.startsWith(prefix))
+          .map(([ref, sha]) => ({ ref: 'refs/' + ref, object: { sha } }));
+      }
       if (path.startsWith('/repos/a/copy/git/ref/')) {
         const ref = path.slice('/repos/a/copy/git/ref/'.length);
-        assert.ok(refs.has(ref), ref);
+        if (!refs.has(ref)) throw Object.assign(Error('not found'), { status: 404 });
         return { object: { sha: refs.get(ref) } };
       }
       assert.fail('Unexpected GET ' + path);
@@ -83,6 +96,8 @@ function fixture({ badBlob = false, scopes = ['repo', 'workflow'] } = {}) {
       assert.equal(body.private, true);
       assert.equal(body.auto_init, true);
       created = true;
+      creates++;
+      destination.description = body.description;
       return { ...destination };
     },
     async request(path, method, body) {
@@ -111,10 +126,9 @@ function fixture({ badBlob = false, scopes = ['repo', 'workflow'] } = {}) {
           assert.ok(refs.has('heads/' + body.default_branch));
           destination.default_branch = body.default_branch;
         } else {
-          assert.equal(body.private, false);
           assert.ok(disabled);
-          assert.equal(refs.size, 4);
-          destination.visibility = 'public';
+          if (body.private === false) destination.visibility = 'public';
+          if (Object.hasOwn(body, 'description')) destination.description = body.description;
         }
         return { data: { ...destination } };
       }
@@ -156,7 +170,7 @@ function fixture({ badBlob = false, scopes = ['repo', 'workflow'] } = {}) {
       assert.fail('Unexpected mutation ' + endpoint);
     },
   };
-  return { api, refs, destination, writes, saved, created: () => created };
+  return { api, refs, destination, writes, saved, created: () => created, creates: () => creates };
 }
 
 test('history reconstructs merge parents, deduplicates objects and verifies refs before publication', async () => {
@@ -247,4 +261,101 @@ test('cancelled history preflight never creates a destination', async () => {
     /cancelled/,
   );
   assert.equal(f.created(), false);
+});
+
+function storageFixture() {
+  const values = new Map();
+  return {
+    get length() {
+      return values.size;
+    },
+    key: (index) => [...values.keys()][index] ?? null,
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  };
+}
+
+const config = {
+  source,
+  owner: 'a',
+  name: 'copy',
+  heads,
+  defaultBranch: 'main',
+  includeTags: true,
+  visibility: 'private',
+  reuse: false,
+};
+const runCheckpoint = (f, store, state) =>
+  copyHistory(f.api, { login: 'a' }, source, 'a', 'copy', heads, 'main', true, 'private', {
+    checkpoint: { store, state },
+    pause: async () => {},
+  });
+
+test('reload resumes recorded objects and the same destination without creating it twice', async () => {
+  const f = fixture();
+  const storage = storageFixture();
+  const first = historyCheckpoint(storage, 'account');
+  const job = first.begin(config);
+  const request = f.api.request.bind(f.api);
+  let interrupted = false;
+  f.api.request = async (path, method, body) => {
+    if (path.endsWith('/git/commits') && f.saved.size === 1 && !interrupted) {
+      interrupted = true;
+      throw Error('interrupted');
+    }
+    return request(path, method, body);
+  };
+  await assert.rejects(() => runCheckpoint(f, first, job), /interrupted/);
+  const second = historyCheckpoint(storage, 'account');
+  const state = second.read();
+  assert.equal(state.destinationId, 2);
+  assert.equal(state.objects.commits.length, 1);
+  assert.equal(state.objects.blobs.length, 1);
+  const copied = await runCheckpoint(f, second, state);
+  assert.equal(copied.commits, 4);
+  assert.equal(f.creates(), 1);
+  assert.deepEqual(f.writes, ['blob', 'tree', 'tree', 'tree']);
+  assert.equal(f.refs.size, 4);
+  assert.equal(f.destination.description, '');
+});
+
+test('a lost create response recovers the private destination by its unique marker', async () => {
+  const f = fixture();
+  const store = historyCheckpoint(storageFixture(), 'account');
+  const job = store.begin(config);
+  const create = f.api.create.bind(f.api);
+  f.api.create = async (...args) => {
+    await create(...args);
+    throw Error('response lost');
+  };
+  await assert.rejects(() => runCheckpoint(f, store, job), /response lost/);
+  assert.equal(store.read().destinationId, undefined);
+  await runCheckpoint(f, store, store.read());
+  assert.equal(f.creates(), 1);
+  assert.equal(f.refs.size, 4);
+});
+
+test('an existing unrelated repository is never adopted automatically', async () => {
+  const f = fixture();
+  await f.api.create('a', 'a', { private: true, auto_init: true, description: 'unrelated' });
+  const store = historyCheckpoint(storageFixture(), 'account');
+  await assert.rejects(() => runCheckpoint(f, store, store.begin(config)), /確認できない/);
+  assert.equal(f.creates(), 1);
+  assert.equal(f.refs.get('heads/main'), seed);
+  assert.equal(f.writes.length, 0);
+});
+
+test('legacy bootstrap-only destination is reused only with explicit opt-in', async () => {
+  const f = fixture();
+  await f.api.create('a', 'a', { private: true, auto_init: true, description: 'old copy' });
+  const bootstrap = 'repodesk-bootstrap-' + crypto.randomUUID();
+  f.refs.delete('heads/main');
+  f.refs.set('heads/' + bootstrap, seed);
+  f.destination.default_branch = bootstrap;
+  const store = historyCheckpoint(storageFixture(), 'account');
+  await runCheckpoint(f, store, store.begin({ ...config, reuse: true }));
+  assert.equal(f.creates(), 1);
+  assert.equal(f.refs.size, 4);
+  assert.equal(f.destination.description, 'old copy');
 });
