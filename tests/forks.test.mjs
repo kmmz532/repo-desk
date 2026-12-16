@@ -5,8 +5,12 @@ import { inspectFork, scanForks } from '../assets/forks.js';
 const base = 'a'.repeat(40);
 const head = 'b'.repeat(40);
 const fork = {
-  id: 1, full_name: 'me/fork', fork: true, owner: { login: 'me' },
-  permissions: { admin: true }, parent: { id: 2, full_name: 'other/original' },
+  id: 1,
+  full_name: 'me/fork',
+  fork: true,
+  owner: { login: 'me' },
+  permissions: { admin: true },
+  parent: { id: 2, full_name: 'other/original' },
   default_branch: 'main',
 };
 const parent = { id: 2, full_name: 'other/original', default_branch: 'main' };
@@ -48,9 +52,18 @@ test('fork behind upstream is a candidate, but extra branches or tags and diverg
     assert.equal(await inspectFork(apiFor(options), fork, 'me'), false);
 });
 test('unavailable parent is not a candidate and foreign ownership is excluded', async () => {
-  const result = await scanForks(apiFor({ unavailable: true }), [fork, {
-    ...fork, id: 3, owner: { login: 'team' },
-  }], 'me');
+  const result = await scanForks(
+    apiFor({ unavailable: true }),
+    [
+      fork,
+      {
+        ...fork,
+        id: 3,
+        owner: { login: 'team' },
+      },
+    ],
+    'me',
+  );
   assert.equal(result.candidates.size, 0);
   assert.equal(result.total, 1);
   assert.equal(result.unknown, 1);

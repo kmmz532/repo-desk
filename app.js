@@ -1,6 +1,6 @@
-import { initPwa } from './assets/pwa.js?v=20261216-18';
-import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-18';
-import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-18';
+import { initPwa } from './assets/pwa.js?v=20261216-19';
+import { repositoryDialogs } from './assets/repository-dialogs.js?v=20261216-19';
+import { renderOverview, renderRepositories } from './assets/repository-list.js?v=20261216-19';
 import {
   loadSession,
   saveSession,
@@ -15,9 +15,9 @@ import {
   listSessions,
   activateSession,
   deactivateSession,
-} from './assets/session.js?v=20261216-18';
-import { inspectFork, scanForks } from './assets/forks.js?v=20261216-18';
-import { bulk as runBulk } from './assets/bulk.js?v=20261216-18';
+} from './assets/session.js?v=20261216-19';
+import { inspectFork, scanForks } from './assets/forks.js?v=20261216-19';
+import { bulk as runBulk } from './assets/bulk.js?v=20261216-19';
 import {
   $,
   make,
@@ -28,16 +28,16 @@ import {
   progress,
   resetProgress,
   checkbox,
-} from './assets/ui.js?v=20261216-18';
-import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-18';
-import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-18';
+} from './assets/ui.js?v=20261216-19';
+import { snapshot as copySnapshot, verifyRepository } from './assets/operations.js?v=20261216-19';
+import { GitHub, filterRepos, validName, metadataBackup } from './assets/github.js?v=20261216-19';
 import {
   configured,
   shared,
   initAuth,
   startOAuth,
   finishOAuth,
-} from './assets/auth.js?v=20261216-18';
+} from './assets/auth.js?v=20261216-19';
 let api,
   user,
   cacheId = null,
@@ -76,7 +76,10 @@ function filtered() {
   );
   if (filters.state === 'unused-fork') {
     filters.state = 'fork';
-    return filterRepos(repos.filter((r) => forkCandidates?.has(r.id)), filters);
+    return filterRepos(
+      repos.filter((r) => forkCandidates?.has(r.id)),
+      filters,
+    );
   }
   return filterRepos(repos, filters);
 }
@@ -606,8 +609,12 @@ $('scan-forks').onclick = () => {
       $('bulk-action').value = '';
       page = 0;
       $('fork-scan-summary').textContent =
-        scan.total + '件のForkを対象に確認。候補 ' + scan.candidates.size +
-        '件・未確認 ' + scan.unknown + '件。Issue・Wiki等は未確認。削除前に再検証する。';
+        scan.total +
+        '件のForkを対象に確認。候補 ' +
+        scan.candidates.size +
+        '件・未確認 ' +
+        scan.unknown +
+        '件。Issue・Wiki等は未確認。削除前に再検証する。';
       render();
     };
   });

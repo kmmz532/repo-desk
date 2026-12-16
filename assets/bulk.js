@@ -9,7 +9,7 @@ import {
   checkbox,
   copyVisibilityFields,
   readCopyVisibility,
-} from './ui.js?v=20261216-18';
+} from './ui.js?v=20261216-19';
 import {
   bulkRun,
   parseTopics,
@@ -18,8 +18,8 @@ import {
   featurePatch,
   renamePlan,
   restorePatch,
-} from './github.js?v=20261216-18';
-import { visibilityPatch } from './operations.js?v=20261216-18';
+} from './github.js?v=20261216-19';
+import { visibilityPatch } from './operations.js?v=20261216-19';
 export function bulk(kind, context) {
   const {
     api,
@@ -145,8 +145,7 @@ export function bulk(kind, context) {
         if (kind === 'delete') {
           await checkDelete?.(fresh);
           await api.remove(fresh);
-        }
-        else if (kind === 'archive' || kind === 'unarchive') {
+        } else if (kind === 'archive' || kind === 'unarchive') {
           if (fresh.archived !== (kind === 'unarchive')) throw Error('状態が変わった。');
           await api.update(fresh, { archived: kind === 'archive' });
         } else if (kind === 'features') {

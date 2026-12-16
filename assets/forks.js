@@ -1,4 +1,4 @@
-import { repoPath } from './github.js?v=20261216-18';
+import { repoPath } from './github.js?v=20261216-19';
 
 const validSha = (value) => typeof value === 'string' && /^[a-f0-9]{40}$/i.test(value);
 
@@ -17,8 +17,7 @@ export async function inspectFork(api, repo, login) {
     return false;
 
   const parent = await api.get(repoPath(fork.parent));
-  if (parent.id !== fork.parent.id || fork.default_branch !== parent.default_branch)
-    return false;
+  if (parent.id !== fork.parent.id || fork.default_branch !== parent.default_branch) return false;
 
   const branches = await api.branches(fork);
   const upstream = new Map((await api.branches(parent)).map((b) => [b.name, b.commit?.sha]));
@@ -47,8 +46,11 @@ export async function inspectFork(api, repo, login) {
     const byName = new Map(upstreamTags.map((tag) => [tag.ref, tag.object]));
     for (const tag of tags) {
       const original = byName.get(tag.ref);
-      if (!validSha(tag.object?.sha) || original?.sha !== tag.object.sha ||
-          original.type !== tag.object.type)
+      if (
+        !validSha(tag.object?.sha) ||
+        original?.sha !== tag.object.sha ||
+        original.type !== tag.object.type
+      )
         return false;
     }
   }
@@ -60,7 +62,8 @@ export async function scanForks(api, repos, login, progress = () => {}) {
     (r) => r.fork && r.permissions?.admin && r.owner?.login?.toLowerCase() === login.toLowerCase(),
   );
   const candidates = new Set();
-  let unknown = 0, done = 0;
+  let unknown = 0,
+    done = 0;
   for (const repo of targets) {
     progress('Fork元との差分を確認中: ' + repo.full_name, done, targets.length);
     try {

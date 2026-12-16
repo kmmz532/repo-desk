@@ -3,7 +3,13 @@ const base = 'http://127.0.0.1:8765/';
 test.use({ serviceWorkers: 'block' });
 async function setup(
   page,
-  { scopes = 'repo, delete_repo', remember = false, sharedRoutes = false, avatar = false, forks = false } = {},
+  {
+    scopes = 'repo, delete_repo',
+    remember = false,
+    sharedRoutes = false,
+    avatar = false,
+    forks = false,
+  } = {},
 ) {
   const make = (id, name, visibility = 'private') => ({
     id,
@@ -47,7 +53,11 @@ async function setup(
           'access-control-allow-headers': 'authorization,accept,x-github-api-version,content-type',
         },
       });
-    if (path === '/user') return reply({ login: 'example', ...(avatar ? { avatar_url: 'https://avatars.githubusercontent.com/u/1?v=4' } : {}) });
+    if (path === '/user')
+      return reply({
+        login: 'example',
+        ...(avatar ? { avatar_url: 'https://avatars.githubusercontent.com/u/1?v=4' } : {}),
+      });
     if (path === '/user/repos') return reply(repos);
     const r = repos.find((r) => path === '/repos/' + r.full_name);
     if (r && method === 'GET') return reply(r);
@@ -616,7 +626,10 @@ test('history help is touch accessible and warnings remain visible', async ({ pa
 
 test('account avatar is loaded and cleared on logout', async ({ page }) => {
   await page.route('https://avatars.githubusercontent.com/**', (route) =>
-    route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="blue"/></svg>' }),
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="blue"/></svg>',
+    }),
   );
   await setup(page, { avatar: true });
   await expect(page.locator('#account-avatar')).toBeVisible();
@@ -634,22 +647,34 @@ test('fork candidates are filtered and deletion rechecks the branch history', as
     const req = route.request();
     const path = new URL(req.url()).pathname;
     if (req.method() !== 'GET') return route.fallback();
-    const reply = (json) => route.fulfill({
-      json, headers: { 'access-control-allow-origin': '*' },
-    });
-    if (path === '/repos/example/alpha') return reply({
-      id: 1, full_name: 'example/alpha', fork: true, owner: { login: 'example' },
-      permissions: { admin: true }, parent: { id: 10, full_name: 'other/original' },
-      default_branch: 'main',
-    });
-    if (path === '/repos/other/original') return reply({
-      id: 10, full_name: 'other/original', default_branch: 'main',
-    });
-    if (path === '/repos/example/alpha/branches') return reply([
-      { name: 'main', commit: { sha: baseSha } },
-      ...(changed ? [{ name: 'work', commit: { sha: baseSha } }] : []),
-    ]);
-    if (path === '/repos/other/original/branches') return reply([{ name: 'main', commit: { sha: baseSha } }]);
+    const reply = (json) =>
+      route.fulfill({
+        json,
+        headers: { 'access-control-allow-origin': '*' },
+      });
+    if (path === '/repos/example/alpha')
+      return reply({
+        id: 1,
+        full_name: 'example/alpha',
+        fork: true,
+        owner: { login: 'example' },
+        permissions: { admin: true },
+        parent: { id: 10, full_name: 'other/original' },
+        default_branch: 'main',
+      });
+    if (path === '/repos/other/original')
+      return reply({
+        id: 10,
+        full_name: 'other/original',
+        default_branch: 'main',
+      });
+    if (path === '/repos/example/alpha/branches')
+      return reply([
+        { name: 'main', commit: { sha: baseSha } },
+        ...(changed ? [{ name: 'work', commit: { sha: baseSha } }] : []),
+      ]);
+    if (path === '/repos/other/original/branches')
+      return reply([{ name: 'main', commit: { sha: baseSha } }]);
     if (path === '/repos/example/alpha/git/matching-refs/tags/') return reply([]);
     return route.fallback();
   });
