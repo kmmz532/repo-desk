@@ -10,7 +10,7 @@ import {
   copyVisibilityFields,
   readCopyVisibility,
   helpChip,
-} from './ui.js?v=20261216-16';
+} from './ui.js?v=20261216-17';
 import {
   repoPath,
   validBranch,
@@ -19,9 +19,9 @@ import {
   featurePatch,
   branchMerged,
   gitCopyCommands,
-} from './github.js?v=20261216-16';
-import { visibilityPatch } from './operations.js?v=20261216-16';
-import { copyHistory } from './history.js?v=20261216-16';
+} from './github.js?v=20261216-17';
+import { visibilityPatch } from './operations.js?v=20261216-17';
+import { copyHistory } from './history.js?v=20261216-17';
 export function repositoryDialogs(context) {
   const { api, user, open, ownerInput, assertNames, verifyRepo, snapshot, result } = context;
   function createRepo() {
@@ -358,14 +358,25 @@ export function repositoryDialogs(context) {
           ? [{ name: 'main', sha: selected.commit.sha }]
           : branches.map((b) => ({ name: b.name, sha: b.commit.sha }));
         const copied = await copyHistory(
-          api, user, fresh, owner, name, heads,
-          selected ? 'main' : fresh.default_branch, !selected, visibility,
+          api,
+          user,
+          fresh,
+          owner,
+          name,
+          heads,
+          selected ? 'main' : fresh.default_branch,
+          !selected,
+          visibility,
           { progress, batch: batchProgress },
         );
         result(
-          copied.repo.full_name, true,
-          copied.commits + 'コミットを再構築（SHA一致 ' + copied.unchanged + '件）' +
-          (copied.actionsDisabled ? '。Actionsは停止中。設定から有効化すること。' : ''),
+          copied.repo.full_name,
+          true,
+          copied.commits +
+            'コミットを再構築（SHA一致 ' +
+            copied.unchanged +
+            '件）' +
+            (copied.actionsDisabled ? '。Actionsは停止中。設定から有効化すること。' : ''),
         );
       } else if (mode === 'history') {
         const visibility = readCopyVisibility(form);

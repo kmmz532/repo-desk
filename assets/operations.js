@@ -1,4 +1,4 @@
-import { repoPath } from './github.js?v=20261216-16';
+import { repoPath } from './github.js?v=20261216-17';
 export async function snapshot(
   api,
   user,
@@ -39,7 +39,9 @@ export async function snapshot(
   });
   try {
     const target = repoPath(copy);
-    const head = await api.get(target + '/git/ref/heads/' + encodeURIComponent(copy.default_branch));
+    const head = await api.get(
+      target + '/git/ref/heads/' + encodeURIComponent(copy.default_branch),
+    );
     const entries = [];
     const uploaded = new Map();
     // Upload each fetched blob immediately; keep only the resulting tree entries.
@@ -57,9 +59,8 @@ export async function snapshot(
         )
           throw Error('LFSは対象外。');
         progress('ファイル保存中: ' + entry.path, entries.length, blobs.length);
-        blob = (
-          await api.request(target + '/git/blobs', 'POST', { content, encoding: 'base64' })
-        ).data;
+        blob = (await api.request(target + '/git/blobs', 'POST', { content, encoding: 'base64' }))
+          .data;
         uploaded.set(entry.sha, blob);
       }
       entries.push({ path: entry.path, mode: entry.mode, type: 'blob', sha: blob.sha });

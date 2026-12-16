@@ -1,5 +1,5 @@
-@import url('./vendor/beercss/button.css?v=20261216-16') layer(material);
-@import url('./vendor/beercss/chip.css?v=20261216-16') layer(material);
+@import url('./vendor/beercss/button.css?v=20261216-17') layer(material);
+@import url('./vendor/beercss/chip.css?v=20261216-17') layer(material);
 * {
   box-sizing: border-box;
 }
@@ -817,7 +817,10 @@ progress {
   dialog {
     opacity: 0;
     transform: translateY(8px) scale(0.98);
-    transition: opacity 160ms ease, transform 160ms ease, display 160ms allow-discrete,
+    transition:
+      opacity 160ms ease,
+      transform 160ms ease,
+      display 160ms allow-discrete,
       overlay 160ms allow-discrete;
   }
   dialog[open] {
@@ -826,7 +829,10 @@ progress {
   }
   dialog::backdrop {
     background: #0000;
-    transition: background 160ms ease, display 160ms allow-discrete, overlay 160ms allow-discrete;
+    transition:
+      background 160ms ease,
+      display 160ms allow-discrete,
+      overlay 160ms allow-discrete;
   }
   dialog[open]::backdrop {
     background: #0008;
@@ -856,7 +862,9 @@ progress {
   @supports selector(details::details-content) {
     :is(.account-menu, .repo-menu, .help-chip)::details-content {
       opacity: 0;
-      transition: opacity 140ms ease, content-visibility 140ms allow-discrete;
+      transition:
+        opacity 140ms ease,
+        content-visibility 140ms allow-discrete;
     }
     :is(.account-menu, .repo-menu, .help-chip)[open]::details-content {
       opacity: 1;
@@ -865,6 +873,9 @@ progress {
   button,
   .chip,
   summary.icon-button {
-    transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease,
+      box-shadow 120ms ease;
   }
 }

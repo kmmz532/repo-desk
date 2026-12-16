@@ -1,4 +1,4 @@
-import { repoPath, validBranch } from './github.js?v=20261216-16';
+import { repoPath, validBranch } from './github.js?v=20261216-17';
 
 const limits = { commits: 500, trees: 2000, blobs: 2000, bytes: 50 * 1024 * 1024, refs: 100 };
 const shaPattern = /^[a-f0-9]{40}$/i;
@@ -19,8 +19,12 @@ function identity(person) {
 // Preflight collects metadata only; file bytes are fetched during transfer.
 export async function planHistory(api, source, heads, includeTags, progress = () => {}) {
   const root = repoPath(source);
-  const commits = new Map(), trees = new Map(), blobs = new Map(), tags = new Map();
-  let bytes = 0, workflows = false;
+  const commits = new Map(),
+    trees = new Map(),
+    blobs = new Map(),
+    tags = new Map();
+  let bytes = 0,
+    workflows = false;
   async function visitTree(sha) {
     checkSha(sha);
     if (trees.has(sha)) return;
@@ -58,7 +62,9 @@ export async function planHistory(api, source, heads, includeTags, progress = ()
     identity(commit.committer);
     for (const parent of commit.parents) await visitCommit(parent.sha);
     await visitTree(commit.tree.sha);
-    const github = trees.get(commit.tree.sha).find((e) => e.path === '.github' && e.type === 'tree');
+    const github = trees
+      .get(commit.tree.sha)
+      .find((e) => e.path === '.github' && e.type === 'tree');
     if (github && trees.get(github.sha).some((e) => e.path === 'workflows')) workflows = true;
     visiting.delete(sha);
     commits.set(sha, commit);
@@ -94,7 +100,15 @@ export async function planHistory(api, source, heads, includeTags, progress = ()
 }
 
 export async function copyHistory(
-  api, user, source, owner, name, heads, defaultBranch, includeTags, visibility,
+  api,
+  user,
+  source,
+  owner,
+  name,
+  heads,
+  defaultBranch,
+  includeTags,
+  visibility,
   { progress = () => {}, batch = () => {}, pause = sleep } = {},
 ) {
   if (!['private', 'public'].includes(visibility)) throw Error('不正な公開範囲。');
@@ -106,7 +120,10 @@ export async function copyHistory(
   const root = repoPath(source);
   progress('コピー先をPrivateで作成しています…');
   const copy = await api.create(owner, user.login, {
-    name, description: source.description || '', private: true, auto_init: true,
+    name,
+    description: source.description || '',
+    private: true,
+    auto_init: true,
   });
   const target = repoPath(copy);
   const write = async (path, method, body) => {
@@ -115,13 +132,17 @@ export async function copyHistory(
   };
   const getRef = (ref) =>
     api.get(target + '/git/ref/' + ref.split('/').map(encodeURIComponent).join('/'));
-  const refPath = (branch) => '/git/refs/heads/' + branch.split('/').map(encodeURIComponent).join('/');
+  const refPath = (branch) =>
+    '/git/refs/heads/' + branch.split('/').map(encodeURIComponent).join('/');
   const newRef = (ref, sha) => write('/git/refs', 'POST', { ref: 'refs/' + ref, sha });
   const defaultTo = (branch) => write('', 'PATCH', { default_branch: branch });
   const checkedDelete = async (branch, expected) => {
     const current = await api.get(target);
-    if (current.id !== copy.id || current.default_branch === branch ||
-        (await getRef('heads/' + branch)).object.sha !== expected)
+    if (
+      current.id !== copy.id ||
+      current.default_branch === branch ||
+      (await getRef('heads/' + branch)).object.sha !== expected
+    )
       throw Error('初期化用ブランチの状態が変化した。削除せず停止する。');
     await write(refPath(branch), 'DELETE');
   };
@@ -138,8 +159,11 @@ export async function copyHistory(
     await newRef('heads/' + bootstrap, seed);
     await defaultTo(bootstrap);
     if (heads.some((h) => h.name === initial)) await checkedDelete(initial, seed);
-    const treeMap = new Map(), commitMap = new Map(), tagMap = new Map();
-    let done = 0, blobDone = 0;
+    const treeMap = new Map(),
+      commitMap = new Map(),
+      tagMap = new Map();
+    let done = 0,
+      blobDone = 0;
     const total = plan.commits.size;
     batch('コミット履歴', 0, total, 0, 0);
     const uploaded = new Set();
@@ -154,7 +178,10 @@ export async function copyHistory(
           if (blob.encoding !== 'base64' || blob.size !== entry.size)
             throw Error('Blob形式または容量が一致しない。');
           const content = blob.content.replace(/\s/g, '');
-          if (blob.size < 1024 && atob(content).startsWith('version https://git-lfs.github.com/spec/v1'))
+          if (
+            blob.size < 1024 &&
+            atob(content).startsWith('version https://git-lfs.github.com/spec/v1')
+          )
             throw Error('履歴にGit LFSが含まれる。');
           const saved = await write('/git/blobs', 'POST', { content, encoding: 'base64' });
           if (saved.sha !== entry.sha) throw Error('Blob SHAが一致しない。');
@@ -174,8 +201,11 @@ export async function copyHistory(
       const parents = commit.parents.map((parent) => commitMap.get(parent.sha));
       if (parents.some((parent) => !parent)) throw Error('親コミットが不足している。');
       const saved = await write('/git/commits', 'POST', {
-        message: commit.message, tree, parents,
-        author: identity(commit.author), committer: identity(commit.committer),
+        message: commit.message,
+        tree,
+        parents,
+        author: identity(commit.author),
+        committer: identity(commit.committer),
       });
       commitMap.set(sha, checkSha(saved.sha));
       done++;
@@ -185,7 +215,11 @@ export async function copyHistory(
       const object = (tag.object.type === 'tag' ? tagMap : commitMap).get(tag.object.sha);
       if (!object) throw Error('タグの参照先が不足している。');
       const saved = await write('/git/tags', 'POST', {
-        tag: tag.tag, message: tag.message, object, type: tag.object.type, tagger: identity(tag.tagger),
+        tag: tag.tag,
+        message: tag.message,
+        object,
+        type: tag.object.type,
+        tagger: identity(tag.tagger),
       });
       tagMap.set(sha, checkSha(saved.sha));
     }
@@ -207,8 +241,11 @@ export async function copyHistory(
     if (!heads.some((h) => h.name === initial)) await checkedDelete(initial, seed);
     await checkedDelete(bootstrap, seed);
     let destination = await api.get(target);
-    if (destination.id !== copy.id || destination.visibility !== 'private' ||
-        destination.default_branch !== defaultBranch)
+    if (
+      destination.id !== copy.id ||
+      destination.visibility !== 'private' ||
+      destination.default_branch !== defaultBranch
+    )
       throw Error('コピー先の状態が変化した。');
     if (visibility === 'public') {
       progress('検証済みの履歴を公開しています…');
@@ -217,9 +254,16 @@ export async function copyHistory(
         throw Error('公開状態を確認できない。宛先の設定を確認すること。');
       destination = published;
     }
-    return { repo: destination, commits: total, unchanged: [...commitMap].filter(([a,b]) => a === b).length,
-      actionsDisabled: plan.workflows, mapping: Object.fromEntries(commitMap) };
+    return {
+      repo: destination,
+      commits: total,
+      unchanged: [...commitMap].filter(([a, b]) => a === b).length,
+      actionsDisabled: plan.workflows,
+      mapping: Object.fromEntries(commitMap),
+    };
   } catch (e) {
-    throw Error('コピー先 ' + copy.full_name + ' が残っている。宛先の状態を確認すること: ' + e.message);
+    throw Error(
+      'コピー先 ' + copy.full_name + ' が残っている。宛先の状態を確認すること: ' + e.message,
+    );
   }
 }
